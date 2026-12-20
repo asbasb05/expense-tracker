@@ -21,12 +21,19 @@ textarea{width:100%;margin-top:10px;font-size:.85rem}
 :focus-visible{outline:3px solid var(--blue);outline-offset:1px}
 button{cursor:pointer}.pri{background:var(--blue);color:#fff;border-color:var(--blue);font-weight:600;margin-top:10px}
 .w{grid-column:1/-1}.msg{color:var(--muted);font-size:.9rem;min-height:1.2em;margin:6px 0 0}.meta{color:var(--muted);font-size:.85rem}
-.bar{display:grid;grid-template-columns:130px 1fr 80px;gap:10px;align-items:center;margin-bottom:7px;font-size:.92rem}
-.tr{background:var(--grid);height:12px}.tr i{display:block;height:100%;background:var(--blue)}.amt{text-align:right}
-ul{list-style:none;margin:0;padding:0}li{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--grid)}
+.chart{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start}
+.chart svg{width:190px;height:190px;flex:none}.cl{flex:1;min-width:250px}
+button.bar{display:grid;grid-template-columns:140px 1fr 80px;gap:10px;align-items:center;width:100%;margin:0;padding:7px 4px;border:0;background:none;text-align:left;font-size:.92rem}
+button.bar:hover{background:#eef3f6}
+.sw{display:inline-block;width:10px;height:10px;margin-right:7px}
+.tr{background:var(--grid);height:12px}.tr i{display:block;height:100%}.amt{text-align:right}
+.det{margin:2px 0 10px 12px;padding-left:10px;border-left:3px solid var(--grid)}
+.dr{display:flex;justify-content:space-between;gap:10px;font-size:.88rem;padding:3px 0}
+ul{list-style:none;margin:0;padding:0}li{display:grid;grid-template-columns:1fr auto auto auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--grid)}
+li select{padding:5px;font-size:.85rem}
 .scroll{overflow-x:auto;margin-top:10px}table{border-collapse:collapse;width:100%;font-size:.85rem}td,th{padding:5px 6px;border-bottom:1px solid var(--grid);text-align:left}
 .dup{color:var(--red);font-size:.78rem}
-@media(max-width:560px){.grid,.cards{grid-template-columns:1fr}.bar{grid-template-columns:90px 1fr 70px}}
+@media(max-width:560px){.grid,.cards{grid-template-columns:1fr}button.bar{grid-template-columns:100px 1fr 70px}li{grid-template-columns:1fr auto}}
 </style>
 </head>
 <body>
@@ -52,7 +59,7 @@ ul{list-style:none;margin:0;padding:0}li{display:grid;grid-template-columns:1fr 
 </form></section>
 
 <section><h2>Import bank statement (CSV)</h2>
-<p class="meta">Download the statement as CSV from your bank's net banking and choose it here. The file is read on your device and not uploaded anywhere. Only date, amount, category and a short note are saved; account numbers are never stored.</p>
+<p class="meta">Download the statement as CSV from your bank's net banking and choose it here. The file is read on your device and not uploaded anywhere. Only date, amount, category and a short note are saved; account numbers are never stored. Categories are guessed from keywords. If one is wrong, change it once and the page remembers it for the same payee.</p>
 <input type="file" id="file" accept=".csv,.tsv,.txt">
 <textarea id="paste" rows="3" placeholder="Or paste the statement rows here (include the header row: Date, Details, Debit, Credit...)"></textarea>
 <button type="button" id="pbtn">Read pasted text</button>
@@ -68,26 +75,33 @@ ul{list-style:none;margin:0;padding:0}li{display:grid;grid-template-columns:1fr 
 <button class="w" id="send" type="button">Send summary</button>
 </div><p class="msg" id="smsg"></p></section>
 
-<section><h2>All entries</h2><ul id="list"></ul></section>
+<section><h2>All entries</h2><p class="meta">Change a category with the dropdown. It updates every entry with the same note.</p><ul id="list"></ul></section>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4.4.1/dist/email.min.js"></script>
 <script>
 // ===== 1. SETTINGS: paste your EmailJS values here =====
 const EMAILJS={service:"service_rupb1re",template:"template_3zemddr",key:"9aBbubYXR3w92hLq_"};
-const EXP=["Food","Travel","Books & stationery","Hostel / rent","Entertainment","Other"];
+const EXP=["Food","Travel","Books & stationery","Hostel / rent","Bills & recharge","Entertainment","Shopping","Other"];
 const INC=["Money received","Refund","Reward / cashback","Other income"];
+const COLS=["#1d4ed8","#0d9488","#d97706","#7c3aed","#0891b2","#db2777","#65a30d","#64748b"];
+const colr=c=>COLS[Math.max(0,EXP.indexOf(c))];
 if(window.emailjs&&!EMAILJS.key.startsWith("YOUR"))emailjs.init({publicKey:EMAILJS.key});
 
 // ===== 2. DATA: saved in the browser (localStorage) =====
-let data=[];try{data=JSON.parse(localStorage.getItem("expenses"))||[]}catch(e){}
+let data=[],rules={},openCat=null;
+try{data=JSON.parse(localStorage.getItem("expenses"))||[]}catch(e){}
+try{rules=JSON.parse(localStorage.getItem("catrules"))||{}}catch(e){}
 data.forEach(e=>{if(!e.type)e.type="expense"});
 const $=id=>document.getElementById(id);
-const save=()=>{try{localStorage.setItem("expenses",JSON.stringify(data))}catch(e){}};
+const save=()=>{try{localStorage.setItem("expenses",JSON.stringify(data));localStorage.setItem("catrules",JSON.stringify(rules))}catch(e){}};
 const inr=n=>"₹"+n.toLocaleString("en-IN",{maximumFractionDigits:2});
 const iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 function el(t,p,...k){const e=document.createElement(t);Object.assign(e,p||{});k.forEach(x=>e.append(x));return e}
+function svg(t,a){const e=document.createElementNS("http://www.w3.org/2000/svg",t);for(const k in a||{})e.setAttribute(k,a[k]);return e}
 function fill(sel,list,v){sel.innerHTML="";list.forEach(c=>sel.append(el("option",{textContent:c})));if(v)sel.value=v}
+// remembers "this payee = this category" so the next import gets it right
+const rule=(type,note,cat)=>{if(note)rules[type+"|"+note.toLowerCase()]=cat};
 
 // ===== 3. MANUAL ENTRY =====
 $("date").value=iso(new Date());fill($("cat"),EXP);
@@ -124,12 +138,17 @@ function pd(s){s=(s||"").trim();let m,y,mo,d;
  if(!(mo>=1&&mo<=12&&d>=1&&d<=31))return null;
  return y+"-"+String(mo).padStart(2,"0")+"-"+String(d).padStart(2,"0")}
 const num=s=>{const v=parseFloat((s||"").replace(/[₹,\s()]|rs\.?|inr/gi,""));return isNaN(v)?0:v};
-// Guesses a category from keywords in the description
-const KW=[["Food",/swiggy|zomato|restaurant|cafe|canteen|mess|food|bakery|chai|tea|juice|pizza|domino|kfc|burger|biryani|bhavan/],
-["Travel",/uber|\bola\b|rapido|redbus|irctc|metro|bmtc|ksrtc|fuel|petrol|indigo|makemytrip|railway/],
-["Books & stationery",/book|stationer|xerox|print|udemy|coursera/],["Hostel / rent",/hostel|rent|\bpg\b/],
-["Entertainment",/district|bookmyshow|pvr|inox|netflix|spotify|hotstar|movie/]];
-function cls(d,type){const l=d.toLowerCase();
+// Category guessing: first a saved rule for this payee, then keywords (the first match wins)
+const KW=[["Food",/swiggy|zomato|blinkit|zepto|instamart|bigbasket|dunzo|dmart|restaurant|cafe|canteen|\bmess\b|food|bakery|bakes|\bchai\b|chaayos|\btea\b|coffee|juice|pizza|domino|kfc|burger|biryani|bhavan|sweets|kitchen|tiffin|dhaba|ice ?cream|starbucks|mcdonald|subway|kirana|grocer|supermarket|vegetable|fruit|iyengar|darshini/],
+["Travel",/uber|\bola\b|rapido|redbus|abhibus|irctc|metro|bmtc|ksrtc|fuel|petrol|indigo|makemytrip|ixigo|railway|namma ?yatri|\bcab\b|\bbus\b|\bauto\b|fastag|parking|air ?india|vistara|yulu|bounce/],
+["Books & stationery",/book|stationer|xerox|print|udemy|coursera|unacademy|nptel|library|\bexam\b|college|\bfees?\b/],
+["Hostel / rent",/hostel|\brent\b|\bpg\b|laundry/],
+["Bills & recharge",/recharge|\bjio\b|airtel|vodafone|\bvi\b|bsnl|electricity|bescom|broadband|wifi|\bdth\b|\bbill/],
+["Entertainment",/district|bookmyshow|pvr|inox|netflix|spotify|hotstar|youtube|prime video|google play|movie|steam/],
+["Shopping",/amazon|flipkart|myntra|ajio|meesho|nykaa|decathlon|zudio|lifestyle|westside|croma/]];
+function cls(d,type,note){
+ const r=rules[type+"|"+(note||"").toLowerCase()];if(r)return r;
+ const l=d.replace(/\sAT\s+\d+.*$/i,"").toLowerCase(); // ignore the branch address at the end
  if(type=="income")return/refu/.test(l)?"Refund":/rewa|cashback|google i/.test(l)?"Reward / cashback":"Money received";
  for(const[c,re]of KW)if(re.test(l))return c;return"Other"}
 // Keeps only a short note (the payee name for UPI), never the full description
@@ -173,7 +192,8 @@ function preview(){const m=T.map,out=[];
   if(!amount&&m.amount>=0){const v=num(r[m.amount]);
    if(v){const mk=norm(r[m.drcr]);type=mk?(mk[0]=="d"?"expense":"income"):(v<0?"expense":"income");amount=Math.abs(v)}}
   if(!amount)return;
-  out.push({date,type,amount,note:shortNote(desc),category:cls(desc,type)})});
+  const note=shortNote(desc);
+  out.push({date,type,amount,note,category:cls(desc,type,note)})});
  const pv=$("pv");pv.innerHTML="";
  if(!out.length){pv.append(el("p",{className:"msg",textContent:"No transactions found. Check the column choices above."}));return}
  // an entry with the same date, amount and type as an existing one is flagged as a possible duplicate
@@ -184,7 +204,10 @@ function preview(){const m=T.map,out=[];
  ["","Date","Note","Type","Amount","Category"].forEach(x=>hd.append(el("th",{textContent:x})));tb.append(hd);
  out.forEach(o=>{o.dup=keys.has(o.date+"|"+o.amount+"|"+o.type);o.on=!o.dup;
   const cb=el("input",{type:"checkbox",checked:o.on});cb.onchange=()=>{o.on=cb.checked;cnt()};
-  const cs=el("select");fill(cs,o.type=="income"?INC:EXP,o.category);cs.onchange=()=>o.category=cs.value;
+  const cs=el("select");fill(cs,o.type=="income"?INC:EXP,o.category);o.sel=cs;
+  // changing one row also changes every row with the same payee, and is remembered
+  cs.onchange=()=>{o.category=cs.value;rule(o.type,o.note,cs.value);
+   out.forEach(p=>{if(p!==o&&o.note&&p.type==o.type&&p.note==o.note){p.category=cs.value;p.sel.value=cs.value}})};
   const tr=el("tr");
   tr.append(el("td",{},cb),el("td",{textContent:o.date}),el("td",{textContent:o.note}),el("td",{textContent:o.type}),el("td",{textContent:inr(o.amount)}),el("td",{},cs));
   if(o.dup)tr.children[2].append(el("div",{className:"dup",textContent:"Possible duplicate (unticked)"}));
@@ -194,20 +217,44 @@ function preview(){const m=T.map,out=[];
   save();render();T=null;$("paste").value="";$("imp").textContent="";$("istat").textContent=sel.length+" entries added."};
  pv.append(el("div",{className:"scroll"},tb),btn);cnt()}
 
-// ===== 5. SCREEN: totals, category bars, list =====
+// ===== 5. SCREEN: totals, pie chart, category details, list =====
 function render(){let i=0,o=0;const by={};
  data.forEach(e=>{if(e.type=="income")i+=e.amount;else{o+=e.amount;by[e.category]=(by[e.category]||0)+e.amount}});
  $("tin").textContent=inr(i);$("tout").textContent=inr(o);$("tbal").textContent=inr(i-o);
  const bd=$("bd");bd.innerHTML="";const cs=Object.keys(by).sort((a,b)=>by[b]-by[a]);
  if(!cs.length)bd.append(el("p",{className:"meta",textContent:"No expenses yet."}));
- cs.forEach(c=>{const b=el("i");b.style.width=by[c]/o*100+"%";
-  bd.append(el("div",{className:"bar"},el("span",{textContent:c}),el("div",{className:"tr"},b),el("span",{className:"amt",textContent:inr(by[c])})))});
+ else{
+  const toggle=c=>{openCat=openCat==c?null:c;render()};
+  // pie chart: one slice per category, click a slice to open that category
+  const sv=svg("svg",{viewBox:"0 0 200 200",role:"img","aria-label":"Pie chart of spending by category"});
+  let ang=-Math.PI/2;
+  cs.forEach(c=>{const sweep=by[c]/o*2*Math.PI;let s;
+   if(cs.length==1)s=svg("circle",{cx:100,cy:100,r:90,fill:colr(c)});
+   else{const e=ang+sweep,P=a=>(100+90*Math.cos(a))+" "+(100+90*Math.sin(a));
+    s=svg("path",{d:"M100 100 L"+P(ang)+" A90 90 0 "+(sweep>Math.PI?1:0)+" 1 "+P(e)+" Z",fill:colr(c),stroke:"#fff","stroke-width":2});ang=e}
+   const tt=svg("title");tt.textContent=c+": "+inr(by[c]);s.append(tt);
+   s.style.cursor="pointer";s.onclick=()=>toggle(c);sv.append(s)});
+  // list: click a category to see the expenses inside it
+  const cl=el("div",{className:"cl"});
+  cl.append(el("p",{className:"meta",textContent:"Click a category to see its expenses."}));
+  cs.forEach(c=>{const b=el("i");b.style.width=by[c]/o*100+"%";b.style.background=colr(c);
+   const sw=el("i",{className:"sw"});sw.style.background=colr(c);
+   const row=el("button",{className:"bar",type:"button"},el("span",{},sw,c),el("div",{className:"tr"},b),el("span",{className:"amt",textContent:inr(by[c])}));
+   row.setAttribute("aria-expanded",openCat==c);row.onclick=()=>toggle(c);cl.append(row);
+   if(openCat==c){const det=el("div",{className:"det"});
+    data.filter(e=>e.type!="income"&&e.category==c).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id)
+     .forEach(e=>det.append(el("div",{className:"dr"},el("span",{textContent:(e.note||c)+" · "+e.date}),el("span",{textContent:inr(e.amount)}))));
+    cl.append(det)}});
+  bd.append(el("div",{className:"chart"},sv,cl))}
  const ul=$("list");ul.innerHTML="";
  if(!data.length)ul.append(el("li",{className:"meta",textContent:"No entries yet."}));
  data.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id).forEach(e=>{
   const x=el("button",{textContent:"Delete",type:"button"});x.setAttribute("aria-label","Delete "+(e.note||e.category));
   x.onclick=()=>{data=data.filter(d=>d.id!==e.id);save();render()};
-  ul.append(el("li",{},el("div",{},el("div",{textContent:e.note||e.category}),el("div",{className:"meta",textContent:e.category+" · "+e.date})),
+  const cs=el("select");fill(cs,e.type=="income"?INC:EXP,e.category);cs.setAttribute("aria-label","Category");
+  cs.onchange=()=>{data.forEach(p=>{if(p.id==e.id||(e.note&&p.type==e.type&&p.note==e.note))p.category=cs.value});
+   rule(e.type,e.note,cs.value);save();render()};
+  ul.append(el("li",{},el("div",{},el("div",{textContent:e.note||e.category}),el("div",{className:"meta",textContent:e.date})),cs,
    el("strong",{className:e.type=="income"?"in":"out",textContent:(e.type=="income"?"+":"−")+inr(e.amount)}),x))})}
 
 // ===== 6. EMAIL SUMMARY (via EmailJS) =====
