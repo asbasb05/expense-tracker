@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Student Expense Tracker</title>
+<style>
+  /* ---------- STYLE: how the page looks ---------- */
+  :root {
+    --paper: #f2f5f7;
+    --grid: #dbe3e8;
+    --ink: #12263a;
+    --blue: #1d4ed8;
+    --muted: #5b6b7b;
+    --line: #b9c6d0;
+    --danger: #b42318;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, "Segoe UI", Arial, sans-serif;
+    color: var(--ink);
+    background-color: var(--paper);
+    /* graph-paper background */
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+  main { max-width: 720px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 1.8rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  section { background: #fff; border: 1.5px solid var(--ink); padding: 20px; margin-bottom: 20px; }
+  h2 { font-size: 1.1rem; margin: 0 0 14px; }
+
+  .total { font-size: 2.6rem; font-weight: 700; margin: 0; }
+  .total-label { color: var(--muted); margin: 0; }
+
+  form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  label { display: flex; flex-direction: column; font-size: .9rem; gap: 4px; }
+  .wide { grid-column: 1 / -1; }
+  input, select, button { font: inherit; padding: 10px; border: 1.5px solid var(--line); background: #fff; color: var(--ink); }
+  input:focus, select:focus, button:focus-visible { outline: 3px solid var(--blue); outline-offset: 1px; }
+  button.primary { background: var(--blue); color: #fff; border-color: var(--blue); font-weight: 600; cursor: pointer; }
+  button.primary:hover { background: #1740b0; }
+  .error { color: var(--danger); min-height: 1.2em; margin: 0; font-size: .9rem; }
+
+  /* category breakdown bars */
+  .bar-row { display: grid; grid-template-columns: 130px 1fr 80px; align-items: center; gap: 10px; margin-bottom: 8px; font-size: .95rem; }
+  .bar-track { background: var(--grid); height: 14px; }
+  .bar-fill { background: var(--blue); height: 100%; transition: width .3s; }
+  .bar-amt { text-align: right; }
+
+  /* expense list */
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--grid); }
+  li:last-child { border-bottom: 0; }
+  .meta { color: var(--muted); font-size: .85rem; }
+  .del { background: none; border: 1.5px solid var(--line); cursor: pointer; padding: 4px 10px; }
+  .del:hover { border-color: var(--danger); color: var(--danger); }
+  .empty { color: var(--muted); }
+
+  @media (max-width: 520px) {
+    form { grid-template-columns: 1fr; }
+    .bar-row { grid-template-columns: 100px 1fr 70px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Student Expense Tracker</h1>
+  <p class="sub">Log what you spend and see where your money goes.</p>
+
+  <section>
+    <p class="total-label">Total spent</p>
+    <p class="total" id="total">₹0</p>
+  </section>
+
+  <section>
+    <h2>Add an expense</h2>
+    <form id="form">
+      <label>Amount (₹)
+        <input type="number" id="amount" min="0.01" step="0.01" inputmode="decimal" placeholder="e.g. 120">
+      </label>
+      <label>Category
+        <select id="category">
+          <option>Food</option>
+          <option>Travel</option>
+          <option>Books &amp; stationery</option>
+          <option>Hostel / rent</option>
+          <option>Entertainment</option>
+          <option>Other</option>
+        </select>
+      </label>
+      <label>Note (optional)
+        <input type="text" id="note" maxlength="60" placeholder="e.g. Canteen lunch">
+      </label>
+      <label>Date
+        <input type="date" id="date">
+      </label>
+      <p class="error wide" id="error" role="alert"></p>
+      <button class="primary wide" type="submit">Add expense</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>Spending by category</h2>
+    <div id="breakdown"></div>
+  </section>
+
+  <section>
+    <h2>All expenses</h2>
+    <ul id="list"></ul>
+  </section>
+</main>
+
+<script>
+  // ---------- LOGIC: how the page works ----------
+
+  // 1. DATA: an array of expense objects. We load it from localStorage so it
+  //    survives refreshes. (localStorage = small storage inside the browser.)
+  let expenses = [];
+  try {
+    expenses = JSON.parse(localStorage.getItem("expenses")) || [];
+  } catch (e) {
+    expenses = [];
+  }
+
+  // 2. Grab the HTML elements we need to read from / write to.
+  const form = document.getElementById("form");
+  const amountEl = document.getElementById("amount");
+  const categoryEl = document.getElementById("category");
+  const noteEl = document.getElementById("note");
+  const dateEl = document.getElementById("date");
+  const errorEl = document.getElementById("error");
+  const totalEl = document.getElementById("total");
+  const listEl = document.getElementById("list");
+  const breakdownEl = document.getElementById("breakdown");
+
+  // default the date field to today
+  dateEl.value = new Date().toISOString().slice(0, 10);
+
+  function save() {
+    localStorage.setItem("expenses", JSON.stringify(expenses));
+  }
+
+  function rupees(n) {
+    return "₹" + n.toLocaleString("en-IN", { maximumFractionDigits: 2 });
+  }
+
+  // 3. ADD: runs when the form is submitted.
+  form.addEventListener("submit", function (event) {
+    event.preventDefault(); // stop the page from reloading
+
+    const amount = parseFloat(amountEl.value);
+    if (!amount || amount <= 0) {
+      errorEl.textContent = "Enter an amount greater than 0.";
+      return;
+    }
+    errorEl.textContent = "";
+
+    expenses.push({
+      id: Date.now(),              // unique id, used for deleting
+      amount: amount,
+      category: categoryEl.value,
+      note: noteEl.value.trim(),
+      date: dateEl.value
+    });
+
+    save();
+    render();
+    amountEl.value = "";
+    noteEl.value = "";
+    amountEl.focus();
+  });
+
+  // 4. DELETE: remove one expense by id.
+  function removeExpense(id) {
+    expenses = expenses.filter(function (e) { return e.id !== id; });
+    save();
+    render();
+  }
+
+  // 5. RENDER: redraw everything from the data array.
+  function render() {
+    // total
+    const total = expenses.reduce(function (sum, e) { return sum + e.amount; }, 0);
+    totalEl.textContent = rupees(total);
+
+    // totals per category
+    const byCategory = {};
+    expenses.forEach(function (e) {
+      byCategory[e.category] = (byCategory[e.category] || 0) + e.amount;
+    });
+
+    breakdownEl.innerHTML = "";
+    const cats = Object.keys(byCategory).sort(function (a, b) { return byCategory[b] - byCategory[a]; });
+    if (cats.length === 0) {
+      breakdownEl.innerHTML = '<p class="empty">Nothing to show yet. Add your first expense above.</p>';
+    }
+    cats.forEach(function (cat) {
+      const pct = (byCategory[cat] / total) * 100;
+      const row = document.createElement("div");
+      row.className = "bar-row";
+      row.innerHTML =
+        "<span></span>" +
+        '<div class="bar-track"><div class="bar-fill" style="width:' + pct + '%"></div></div>' +
+        '<span class="bar-amt"></span>';
+      row.children[0].textContent = cat;           // textContent keeps user text safe
+      row.children[2].textContent = rupees(byCategory[cat]);
+      breakdownEl.appendChild(row);
+    });
+
+    // list, newest date first
+    listEl.innerHTML = "";
+    if (expenses.length === 0) {
+      listEl.innerHTML = '<li class="empty">No expenses yet.</li>';
+    }
+    expenses.slice().sort(function (a, b) {
+      return b.date.localeCompare(a.date) || b.id - a.id;
+    }).forEach(function (e) {
+      const li = document.createElement("li");
+      const info = document.createElement("div");
+      const title = document.createElement("div");
+      title.textContent = e.note || e.category;
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      meta.textContent = e.category + " · " + e.date;
+      info.appendChild(title);
+      info.appendChild(meta);
+
+      const amt = document.createElement("strong");
+      amt.textContent = rupees(e.amount);
+
+      const del = document.createElement("button");
+      del.className = "del";
+      del.textContent = "Delete";
+      del.setAttribute("aria-label", "Delete " + (e.note || e.category) + " expense");
+      del.addEventListener("click", function () { removeExpense(e.id); });
+
+      li.appendChild(info);
+      li.appendChild(amt);
+      li.appendChild(del);
+      listEl.appendChild(li);
+    });
+  }
+
+  render(); // draw once when the page loads
+</script>
+</body>
+</html>
