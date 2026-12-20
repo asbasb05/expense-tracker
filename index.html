@@ -202,10 +202,10 @@ $("send").onclick=async()=>{const m=$("smsg"),to=$("em").value.trim();
  if(!/^\S+@\S+\.\S+$/.test(to)){m.textContent="Enter a valid email address.";return}
  if(!window.emailjs||EMAILJS.key.startsWith("YOUR")){m.textContent="Email is not set up yet. Add the EmailJS keys in the code.";return}
  const now=new Date(),v=$("per").value;let from,to=now;
-if(v=="m")from=new Date(now.getFullYear(),now.getMonth(),1);
-else if(v=="p"){from=new Date(now.getFullYear(),now.getMonth()-1,1);to=new Date(now.getFullYear(),now.getMonth(),0)}
-else if(v=="a")from=new Date(2000,0,1);
-else from=new Date(now-6*864e5);
+ if(v=="m")from=new Date(now.getFullYear(),now.getMonth(),1);
+ else if(v=="p"){from=new Date(now.getFullYear(),now.getMonth()-1,1);to=new Date(now.getFullYear(),now.getMonth(),0)}
+ else if(v=="a")from=new Date(2000,0,1);
+ else from=new Date(now-6*864e5);
  const a=iso(from),b=iso(to);let i=0,o=0;const by={};
  data.filter(e=>e.date>=a&&e.date<=b).forEach(e=>{if(e.type=="income")i+=e.amount;else{o+=e.amount;by[e.category]=(by[e.category]||0)+e.amount}});
  const msg="Summary for "+a+" to "+b+". Income "+inr(i)+", expenses "+inr(o)+", balance "+inr(i-o)+". Spending by category: "+(Object.keys(by).map(c=>c+" "+inr(by[c])).join(", ")||"none")+".";
