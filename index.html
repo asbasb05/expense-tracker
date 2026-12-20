@@ -5,247 +5,211 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Student Expense Tracker</title>
 <style>
-  /* ---------- STYLE: how the page looks ---------- */
-  :root {
-    --paper: #f2f5f7;
-    --grid: #dbe3e8;
-    --ink: #12263a;
-    --blue: #1d4ed8;
-    --muted: #5b6b7b;
-    --line: #b9c6d0;
-    --danger: #b42318;
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    font-family: system-ui, "Segoe UI", Arial, sans-serif;
-    color: var(--ink);
-    background-color: var(--paper);
-    /* graph-paper background */
-    background-image:
-      linear-gradient(var(--grid) 1px, transparent 1px),
-      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-    background-size: 24px 24px;
-  }
-  main { max-width: 720px; margin: 0 auto; padding: 32px 16px 64px; }
-  h1 { font-size: 1.8rem; margin: 0 0 4px; }
-  .sub { color: var(--muted); margin: 0 0 24px; }
-  section { background: #fff; border: 1.5px solid var(--ink); padding: 20px; margin-bottom: 20px; }
-  h2 { font-size: 1.1rem; margin: 0 0 14px; }
-
-  .total { font-size: 2.6rem; font-weight: 700; margin: 0; }
-  .total-label { color: var(--muted); margin: 0; }
-
-  form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  label { display: flex; flex-direction: column; font-size: .9rem; gap: 4px; }
-  .wide { grid-column: 1 / -1; }
-  input, select, button { font: inherit; padding: 10px; border: 1.5px solid var(--line); background: #fff; color: var(--ink); }
-  input:focus, select:focus, button:focus-visible { outline: 3px solid var(--blue); outline-offset: 1px; }
-  button.primary { background: var(--blue); color: #fff; border-color: var(--blue); font-weight: 600; cursor: pointer; }
-  button.primary:hover { background: #1740b0; }
-  .error { color: var(--danger); min-height: 1.2em; margin: 0; font-size: .9rem; }
-
-  /* category breakdown bars */
-  .bar-row { display: grid; grid-template-columns: 130px 1fr 80px; align-items: center; gap: 10px; margin-bottom: 8px; font-size: .95rem; }
-  .bar-track { background: var(--grid); height: 14px; }
-  .bar-fill { background: var(--blue); height: 100%; transition: width .3s; }
-  .bar-amt { text-align: right; }
-
-  /* expense list */
-  ul { list-style: none; margin: 0; padding: 0; }
-  li { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--grid); }
-  li:last-child { border-bottom: 0; }
-  .meta { color: var(--muted); font-size: .85rem; }
-  .del { background: none; border: 1.5px solid var(--line); cursor: pointer; padding: 4px 10px; }
-  .del:hover { border-color: var(--danger); color: var(--danger); }
-  .empty { color: var(--muted); }
-
-  @media (max-width: 520px) {
-    form { grid-template-columns: 1fr; }
-    .bar-row { grid-template-columns: 100px 1fr 70px; }
-  }
+:root{--ink:#12263a;--blue:#1d4ed8;--muted:#5b6b7b;--line:#b9c6d0;--grid:#dbe3e8;--red:#b42318;--green:#15803d}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,"Segoe UI",Arial,sans-serif;color:var(--ink);background-color:#f2f5f7;background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px}
+main{max-width:760px;margin:0 auto;padding:28px 16px 60px}
+h1{margin:0 0 4px;font-size:1.7rem}.sub{color:var(--muted);margin:0 0 20px}
+section{background:#fff;border:1.5px solid var(--ink);padding:18px;margin-bottom:18px}
+h2{font-size:1.05rem;margin:0 0 12px}
+.cards,.grid{display:grid;gap:12px}.cards{grid-template-columns:repeat(3,1fr)}.grid{grid-template-columns:1fr 1fr}
+.card span{color:var(--muted);font-size:.85rem}.card b{display:block;font-size:1.6rem}
+.in{color:var(--green)}.out{color:var(--red)}
+label{display:flex;flex-direction:column;font-size:.85rem;gap:4px}
+input,select,button{font:inherit;padding:9px;border:1.5px solid var(--line);background:#fff;color:var(--ink);max-width:100%}
+:focus-visible{outline:3px solid var(--blue);outline-offset:1px}
+button{cursor:pointer}.pri{background:var(--blue);color:#fff;border-color:var(--blue);font-weight:600;margin-top:10px}
+.w{grid-column:1/-1}.msg{color:var(--muted);font-size:.9rem;min-height:1.2em;margin:6px 0 0}.meta{color:var(--muted);font-size:.85rem}
+.bar{display:grid;grid-template-columns:130px 1fr 80px;gap:10px;align-items:center;margin-bottom:7px;font-size:.92rem}
+.tr{background:var(--grid);height:12px}.tr i{display:block;height:100%;background:var(--blue)}.amt{text-align:right}
+ul{list-style:none;margin:0;padding:0}li{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--grid)}
+.scroll{overflow-x:auto;margin-top:10px}table{border-collapse:collapse;width:100%;font-size:.85rem}td,th{padding:5px 6px;border-bottom:1px solid var(--grid);text-align:left}
+.dup{color:var(--red);font-size:.78rem}
+@media(max-width:560px){.grid,.cards{grid-template-columns:1fr}.bar{grid-template-columns:90px 1fr 70px}}
 </style>
 </head>
 <body>
 <main>
-  <h1>Student Expense Tracker</h1>
-  <p class="sub">Log what you spend and see where your money goes.</p>
+<h1>Student Expense Tracker</h1>
+<p class="sub">Track money in and out, import your bank statement, and email yourself a summary.</p>
 
-  <section>
-    <p class="total-label">Total spent</p>
-    <p class="total" id="total">₹0</p>
-  </section>
+<section><div class="cards">
+<div class="card"><span>Income</span><b class="in" id="tin">₹0</b></div>
+<div class="card"><span>Expenses</span><b class="out" id="tout">₹0</b></div>
+<div class="card"><span>Balance</span><b id="tbal">₹0</b></div>
+</div></section>
 
-  <section>
-    <h2>Add an expense</h2>
-    <form id="form">
-      <label>Amount (₹)
-        <input type="number" id="amount" min="0.01" step="0.01" inputmode="decimal" placeholder="e.g. 120">
-      </label>
-      <label>Category
-        <select id="category">
-          <option>Food</option>
-          <option>Travel</option>
-          <option>Books &amp; stationery</option>
-          <option>Hostel / rent</option>
-          <option>Entertainment</option>
-          <option>Other</option>
-        </select>
-      </label>
-      <label>Note (optional)
-        <input type="text" id="note" maxlength="60" placeholder="e.g. Canteen lunch">
-      </label>
-      <label>Date
-        <input type="date" id="date">
-      </label>
-      <p class="error wide" id="error" role="alert"></p>
-      <button class="primary wide" type="submit">Add expense</button>
-    </form>
-  </section>
+<section><h2>Add an entry</h2>
+<form id="f" class="grid">
+<label>Type<select id="type"><option value="expense">Expense</option><option value="income">Income</option></select></label>
+<label>Amount (₹)<input type="number" id="amt" min="0.01" step="0.01" inputmode="decimal"></label>
+<label>Category<select id="cat"></select></label>
+<label>Date<input type="date" id="date"></label>
+<label class="w">Note (optional)<input id="note" maxlength="60"></label>
+<p class="msg w" id="err" role="alert"></p>
+<button class="pri w">Add</button>
+</form></section>
 
-  <section>
-    <h2>Spending by category</h2>
-    <div id="breakdown"></div>
-  </section>
+<section><h2>Import bank statement (CSV)</h2>
+<p class="meta">Download the statement as CSV from your bank's net banking and choose it here. The file is read on your device and not uploaded anywhere. Only date, amount, category and a short note are saved; account numbers are never stored.</p>
+<input type="file" id="file" accept=".csv,.tsv,.txt">
+<div id="imp"></div></section>
 
-  <section>
-    <h2>All expenses</h2>
-    <ul id="list"></ul>
-  </section>
+<section><h2>Spending by category</h2><div id="bd"></div></section>
+
+<section><h2>Email me a summary</h2>
+<div class="grid">
+<label>Your email<input type="email" id="em"></label>
+<label>Period<select id="per"><option value="7">Last 7 days</option><option value="m">This month</option></select></label>
+<button class="w" id="send" type="button">Send summary</button>
+</div><p class="msg" id="smsg"></p></section>
+
+<section><h2>All entries</h2><ul id="list"></ul></section>
 </main>
 
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4.4.1/dist/email.min.js"></script>
 <script>
-  // ---------- LOGIC: how the page works ----------
+// ===== 1. SETTINGS: paste your EmailJS values here =====
+const EMAILJS={service:"YOUR_SERVICE_ID",template:"YOUR_TEMPLATE_ID",key:"YOUR_PUBLIC_KEY"};
+const EXP=["Food","Travel","Books & stationery","Hostel / rent","Entertainment","Other"];
+const INC=["Money received","Refund","Reward / cashback","Other income"];
+if(window.emailjs&&!EMAILJS.key.startsWith("YOUR"))emailjs.init({publicKey:EMAILJS.key});
 
-  // 1. DATA: an array of expense objects. We load it from localStorage so it
-  //    survives refreshes. (localStorage = small storage inside the browser.)
-  let expenses = [];
-  try {
-    expenses = JSON.parse(localStorage.getItem("expenses")) || [];
-  } catch (e) {
-    expenses = [];
-  }
+// ===== 2. DATA: saved in the browser (localStorage) =====
+let data=[];try{data=JSON.parse(localStorage.getItem("expenses"))||[]}catch(e){}
+data.forEach(e=>{if(!e.type)e.type="expense"});
+const $=id=>document.getElementById(id);
+const save=()=>{try{localStorage.setItem("expenses",JSON.stringify(data))}catch(e){}};
+const inr=n=>"₹"+n.toLocaleString("en-IN",{maximumFractionDigits:2});
+const iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+function el(t,p,...k){const e=document.createElement(t);Object.assign(e,p||{});k.forEach(x=>e.append(x));return e}
+function fill(sel,list,v){sel.innerHTML="";list.forEach(c=>sel.append(el("option",{textContent:c})));if(v)sel.value=v}
 
-  // 2. Grab the HTML elements we need to read from / write to.
-  const form = document.getElementById("form");
-  const amountEl = document.getElementById("amount");
-  const categoryEl = document.getElementById("category");
-  const noteEl = document.getElementById("note");
-  const dateEl = document.getElementById("date");
-  const errorEl = document.getElementById("error");
-  const totalEl = document.getElementById("total");
-  const listEl = document.getElementById("list");
-  const breakdownEl = document.getElementById("breakdown");
+// ===== 3. MANUAL ENTRY =====
+$("date").value=iso(new Date());fill($("cat"),EXP);
+$("type").onchange=()=>fill($("cat"),$("type").value=="income"?INC:EXP);
+$("f").onsubmit=ev=>{ev.preventDefault();const a=parseFloat($("amt").value);
+ if(!(a>0)){$("err").textContent="Enter an amount greater than 0.";return}
+ $("err").textContent="";
+ data.push({id:Date.now(),type:$("type").value,amount:a,category:$("cat").value,note:$("note").value.trim(),date:$("date").value||iso(new Date())});
+ save();render();$("amt").value="";$("note").value=""};
 
-  // default the date field to today
-  dateEl.value = new Date().toISOString().slice(0, 10);
+// ===== 4. STATEMENT IMPORT =====
+// Reads CSV text, including quoted cells that span several lines (as SBI's do)
+function parseCSV(t,d){const r=[];let row=[],c="",q=false;
+ for(let i=0;i<t.length;i++){const ch=t[i];
+  if(q){if(ch=='"'){if(t[i+1]=='"'){c+='"';i++}else q=false}else c+=ch}
+  else if(ch=='"')q=true;
+  else if(ch==d){row.push(c);c=""}
+  else if(ch=="\n"||ch=="\r"){if(ch=="\r"&&t[i+1]=="\n")i++;row.push(c);c="";r.push(row);row=[]}
+  else c+=ch}
+ if(c||row.length){row.push(c);r.push(row)}return r}
+const norm=s=>(s||"").toLowerCase().trim();
+// Finds the table header, skipping account details above it
+function findHeader(rows){for(let i=0;i<Math.min(rows.length,80);i++){const c=rows[i].map(norm);
+ if(c.some(x=>/date/.test(x))&&c.some(x=>/debit|withdraw|credit|deposit|amount/.test(x)))return i}return -1}
+function guess(h){const f=re=>h.findIndex(x=>re.test(norm(x)));
+ return{date:f(/date/),desc:f(/detail|descr|narrat|particular|remark/),debit:f(/debit|withdraw/),credit:f(/credit|deposit/),amount:f(/^amount|^amt/),drcr:f(/dr\s*\/\s*cr|cr\s*\/\s*dr|^type/)}}
+const MON="jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
+// Dates are read day-first (31/12/2026), as Indian banks write them
+function pd(s){s=(s||"").trim();let m,y,mo,d;
+ if(m=s.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/)){y=+m[1];mo=+m[2];d=+m[3]}
+ else if(m=s.match(/^(\d{1,2})[-\/. ](\d{1,2})[-\/. ](\d{2,4})/)){d=+m[1];mo=+m[2];y=+m[3];if(y<100)y+=2000}
+ else if(m=s.match(/^(\d{1,2})[-\/. ]([A-Za-z]{3})[a-z]*[-\/. ,]*(\d{2,4})/)){d=+m[1];mo=MON.indexOf(m[2].toLowerCase())+1;y=+m[3];if(y<100)y+=2000}
+ else return null;
+ if(!(mo>=1&&mo<=12&&d>=1&&d<=31))return null;
+ return y+"-"+String(mo).padStart(2,"0")+"-"+String(d).padStart(2,"0")}
+const num=s=>{const v=parseFloat((s||"").replace(/[₹,\s()]|rs\.?|inr/gi,""));return isNaN(v)?0:v};
+// Guesses a category from keywords in the description
+const KW=[["Food",/swiggy|zomato|restaurant|cafe|canteen|mess|food|bakery|chai|tea|juice|pizza|domino|kfc|burger|biryani|bhavan/],
+["Travel",/uber|\bola\b|rapido|redbus|irctc|metro|bmtc|ksrtc|fuel|petrol|indigo|makemytrip|railway/],
+["Books & stationery",/book|stationer|xerox|print|udemy|coursera/],["Hostel / rent",/hostel|rent|\bpg\b/],
+["Entertainment",/district|bookmyshow|pvr|inox|netflix|spotify|hotstar|movie/]];
+function cls(d,type){const l=d.toLowerCase();
+ if(type=="income")return/refu/.test(l)?"Refund":/rewa|cashback|google i/.test(l)?"Reward / cashback":"Money received";
+ for(const[c,re]of KW)if(re.test(l))return c;return"Other"}
+// Keeps only a short note (the payee name for UPI), never the full description
+function shortNote(d){const m=d.match(/UPI\/(?:DR|CR)\/[^\/]*\/([^\/]+)/i);return(m?m[1]:d).replace(/\s+/g," ").trim().slice(0,40)}
 
-  function save() {
-    localStorage.setItem("expenses", JSON.stringify(expenses));
-  }
+let T=null;
+$("file").onchange=async ev=>{const f=ev.target.files[0];if(!f)return;
+ const t=(await f.text()).replace(/^\uFEFF/,"");
+ const d=[",","\t",";"].sort((a,b)=>t.split(b).length-t.split(a).length)[0];
+ const rows=parseCSV(t,d).filter(r=>r.some(c=>c.trim()));
+ const h=findHeader(rows);
+ const hdr=h>=0?rows[h]:(rows[0]||[]).map((_,i)=>"Column "+(i+1));
+ T={rows:rows.slice(h+1),hdr,map:h>=0?guess(hdr):{date:-1,desc:-1,debit:-1,credit:-1,amount:-1,drcr:-1}};
+ showMap()};
 
-  function rupees(n) {
-    return "₹" + n.toLocaleString("en-IN", { maximumFractionDigits: 2 });
-  }
+const LBL={date:"Date",desc:"Description",debit:"Debit",credit:"Credit",amount:"Amount (if one column)",drcr:"Dr/Cr marker (if any)"};
+function showMap(){const box=$("imp");box.innerHTML="";
+ box.append(el("p",{className:"meta",textContent:"Columns found. Change any that look wrong:"}));
+ const g=el("div",{className:"grid"});
+ for(const k in LBL){const s=el("select");s.append(el("option",{value:-1,textContent:"none"}));
+  T.hdr.forEach((x,i)=>s.append(el("option",{value:i,textContent:x.trim()||"Column "+(i+1)})));
+  s.value=T.map[k];s.onchange=()=>{T.map[k]=+s.value;preview()};
+  g.append(el("label",{},LBL[k],s))}
+ box.append(g,el("div",{id:"pv"}));preview()}
 
-  // 3. ADD: runs when the form is submitted.
-  form.addEventListener("submit", function (event) {
-    event.preventDefault(); // stop the page from reloading
+function preview(){const m=T.map,out=[];
+ T.rows.forEach(r=>{const date=pd(r[m.date]);if(!date)return;
+  const desc=(r[m.desc]||"").replace(/\s+/g," ").trim();
+  let type,amount=0;
+  if(m.debit>=0||m.credit>=0){const dr=num(r[m.debit]),cr=num(r[m.credit]);
+   if(dr>0){type="expense";amount=dr}else if(cr>0){type="income";amount=cr}}
+  if(!amount&&m.amount>=0){const v=num(r[m.amount]);
+   if(v){const mk=norm(r[m.drcr]);type=mk?(mk[0]=="d"?"expense":"income"):(v<0?"expense":"income");amount=Math.abs(v)}}
+  if(!amount)return;
+  out.push({date,type,amount,note:shortNote(desc),category:cls(desc,type)})});
+ const pv=$("pv");pv.innerHTML="";
+ if(!out.length){pv.append(el("p",{className:"msg",textContent:"No transactions found. Check the column choices above."}));return}
+ // an entry with the same date, amount and type as an existing one is flagged as a possible duplicate
+ const keys=new Set(data.map(e=>e.date+"|"+e.amount+"|"+e.type));
+ const btn=el("button",{className:"pri",type:"button"});
+ const cnt=()=>btn.textContent="Add "+out.filter(o=>o.on).length+" selected";
+ const tb=el("table"),hd=el("tr");
+ ["","Date","Note","Type","Amount","Category"].forEach(x=>hd.append(el("th",{textContent:x})));tb.append(hd);
+ out.forEach(o=>{o.dup=keys.has(o.date+"|"+o.amount+"|"+o.type);o.on=!o.dup;
+  const cb=el("input",{type:"checkbox",checked:o.on});cb.onchange=()=>{o.on=cb.checked;cnt()};
+  const cs=el("select");fill(cs,o.type=="income"?INC:EXP,o.category);cs.onchange=()=>o.category=cs.value;
+  const tr=el("tr");
+  tr.append(el("td",{},cb),el("td",{textContent:o.date}),el("td",{textContent:o.note}),el("td",{textContent:o.type}),el("td",{textContent:inr(o.amount)}),el("td",{},cs));
+  if(o.dup)tr.children[2].append(el("div",{className:"dup",textContent:"Possible duplicate (unticked)"}));
+  tb.append(tr)});
+ btn.onclick=()=>{const sel=out.filter(o=>o.on);
+  sel.forEach((o,i)=>data.push({id:Date.now()+i,type:o.type,amount:o.amount,category:o.category,note:o.note,date:o.date}));
+  save();render();T=null;$("file").value="";$("imp").textContent=sel.length+" entries added."};
+ pv.append(el("div",{className:"scroll"},tb),btn);cnt()}
 
-    const amount = parseFloat(amountEl.value);
-    if (!amount || amount <= 0) {
-      errorEl.textContent = "Enter an amount greater than 0.";
-      return;
-    }
-    errorEl.textContent = "";
+// ===== 5. SCREEN: totals, category bars, list =====
+function render(){let i=0,o=0;const by={};
+ data.forEach(e=>{if(e.type=="income")i+=e.amount;else{o+=e.amount;by[e.category]=(by[e.category]||0)+e.amount}});
+ $("tin").textContent=inr(i);$("tout").textContent=inr(o);$("tbal").textContent=inr(i-o);
+ const bd=$("bd");bd.innerHTML="";const cs=Object.keys(by).sort((a,b)=>by[b]-by[a]);
+ if(!cs.length)bd.append(el("p",{className:"meta",textContent:"No expenses yet."}));
+ cs.forEach(c=>{const b=el("i");b.style.width=by[c]/o*100+"%";
+  bd.append(el("div",{className:"bar"},el("span",{textContent:c}),el("div",{className:"tr"},b),el("span",{className:"amt",textContent:inr(by[c])})))});
+ const ul=$("list");ul.innerHTML="";
+ if(!data.length)ul.append(el("li",{className:"meta",textContent:"No entries yet."}));
+ data.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id).forEach(e=>{
+  const x=el("button",{textContent:"Delete",type:"button"});x.setAttribute("aria-label","Delete "+(e.note||e.category));
+  x.onclick=()=>{data=data.filter(d=>d.id!==e.id);save();render()};
+  ul.append(el("li",{},el("div",{},el("div",{textContent:e.note||e.category}),el("div",{className:"meta",textContent:e.category+" · "+e.date})),
+   el("strong",{className:e.type=="income"?"in":"out",textContent:(e.type=="income"?"+":"−")+inr(e.amount)}),x))})}
 
-    expenses.push({
-      id: Date.now(),              // unique id, used for deleting
-      amount: amount,
-      category: categoryEl.value,
-      note: noteEl.value.trim(),
-      date: dateEl.value
-    });
+// ===== 6. EMAIL SUMMARY (via EmailJS) =====
+$("send").onclick=async()=>{const m=$("smsg"),to=$("em").value.trim();
+ if(!/^\S+@\S+\.\S+$/.test(to)){m.textContent="Enter a valid email address.";return}
+ if(!window.emailjs||EMAILJS.key.startsWith("YOUR")){m.textContent="Email is not set up yet. Add the EmailJS keys in the code.";return}
+ const now=new Date(),from=$("per").value=="m"?new Date(now.getFullYear(),now.getMonth(),1):new Date(now-6*864e5);
+ const a=iso(from),b=iso(now);let i=0,o=0;const by={};
+ data.filter(e=>e.date>=a&&e.date<=b).forEach(e=>{if(e.type=="income")i+=e.amount;else{o+=e.amount;by[e.category]=(by[e.category]||0)+e.amount}});
+ const msg="Summary for "+a+" to "+b+". Income "+inr(i)+", expenses "+inr(o)+", balance "+inr(i-o)+". Spending by category: "+(Object.keys(by).map(c=>c+" "+inr(by[c])).join(", ")||"none")+".";
+ m.textContent="Sending...";
+ try{await emailjs.send(EMAILJS.service,EMAILJS.template,{to_email:to,message:msg});m.textContent="Sent. Check your inbox."}
+ catch(e){m.textContent="Could not send. Check the EmailJS keys."}};
 
-    save();
-    render();
-    amountEl.value = "";
-    noteEl.value = "";
-    amountEl.focus();
-  });
-
-  // 4. DELETE: remove one expense by id.
-  function removeExpense(id) {
-    expenses = expenses.filter(function (e) { return e.id !== id; });
-    save();
-    render();
-  }
-
-  // 5. RENDER: redraw everything from the data array.
-  function render() {
-    // total
-    const total = expenses.reduce(function (sum, e) { return sum + e.amount; }, 0);
-    totalEl.textContent = rupees(total);
-
-    // totals per category
-    const byCategory = {};
-    expenses.forEach(function (e) {
-      byCategory[e.category] = (byCategory[e.category] || 0) + e.amount;
-    });
-
-    breakdownEl.innerHTML = "";
-    const cats = Object.keys(byCategory).sort(function (a, b) { return byCategory[b] - byCategory[a]; });
-    if (cats.length === 0) {
-      breakdownEl.innerHTML = '<p class="empty">Nothing to show yet. Add your first expense above.</p>';
-    }
-    cats.forEach(function (cat) {
-      const pct = (byCategory[cat] / total) * 100;
-      const row = document.createElement("div");
-      row.className = "bar-row";
-      row.innerHTML =
-        "<span></span>" +
-        '<div class="bar-track"><div class="bar-fill" style="width:' + pct + '%"></div></div>' +
-        '<span class="bar-amt"></span>';
-      row.children[0].textContent = cat;           // textContent keeps user text safe
-      row.children[2].textContent = rupees(byCategory[cat]);
-      breakdownEl.appendChild(row);
-    });
-
-    // list, newest date first
-    listEl.innerHTML = "";
-    if (expenses.length === 0) {
-      listEl.innerHTML = '<li class="empty">No expenses yet.</li>';
-    }
-    expenses.slice().sort(function (a, b) {
-      return b.date.localeCompare(a.date) || b.id - a.id;
-    }).forEach(function (e) {
-      const li = document.createElement("li");
-      const info = document.createElement("div");
-      const title = document.createElement("div");
-      title.textContent = e.note || e.category;
-      const meta = document.createElement("div");
-      meta.className = "meta";
-      meta.textContent = e.category + " · " + e.date;
-      info.appendChild(title);
-      info.appendChild(meta);
-
-      const amt = document.createElement("strong");
-      amt.textContent = rupees(e.amount);
-
-      const del = document.createElement("button");
-      del.className = "del";
-      del.textContent = "Delete";
-      del.setAttribute("aria-label", "Delete " + (e.note || e.category) + " expense");
-      del.addEventListener("click", function () { removeExpense(e.id); });
-
-      li.appendChild(info);
-      li.appendChild(amt);
-      li.appendChild(del);
-      listEl.appendChild(li);
-    });
-  }
-
-  render(); // draw once when the page loads
+render();
 </script>
 </body>
 </html>
