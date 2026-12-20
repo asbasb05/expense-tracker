@@ -16,7 +16,8 @@ h2{font-size:1.05rem;margin:0 0 12px}
 .card span{color:var(--muted);font-size:.85rem}.card b{display:block;font-size:1.6rem}
 .in{color:var(--green)}.out{color:var(--red)}
 label{display:flex;flex-direction:column;font-size:.85rem;gap:4px}
-input,select,button{font:inherit;padding:9px;border:1.5px solid var(--line);background:#fff;color:var(--ink);max-width:100%}
+input,select,button,textarea{font:inherit;padding:9px;border:1.5px solid var(--line);background:#fff;color:var(--ink);max-width:100%}
+textarea{width:100%;margin-top:10px;font-size:.85rem}
 :focus-visible{outline:3px solid var(--blue);outline-offset:1px}
 button{cursor:pointer}.pri{background:var(--blue);color:#fff;border-color:var(--blue);font-weight:600;margin-top:10px}
 .w{grid-column:1/-1}.msg{color:var(--muted);font-size:.9rem;min-height:1.2em;margin:6px 0 0}.meta{color:var(--muted);font-size:.85rem}
@@ -53,6 +54,9 @@ ul{list-style:none;margin:0;padding:0}li{display:grid;grid-template-columns:1fr 
 <section><h2>Import bank statement (CSV)</h2>
 <p class="meta">Download the statement as CSV from your bank's net banking and choose it here. The file is read on your device and not uploaded anywhere. Only date, amount, category and a short note are saved; account numbers are never stored.</p>
 <input type="file" id="file" accept=".csv,.tsv,.txt">
+<textarea id="paste" rows="3" placeholder="Or paste the statement rows here (include the header row: Date, Details, Debit, Credit...)"></textarea>
+<button type="button" id="pbtn">Read pasted text</button>
+<p class="msg" id="istat" role="status"></p>
 <div id="imp"></div></section>
 
 <section><h2>Spending by category</h2><div id="bd"></div></section>
@@ -132,14 +136,23 @@ function cls(d,type){const l=d.toLowerCase();
 function shortNote(d){const m=d.match(/UPI\/(?:DR|CR)\/[^\/]*\/([^\/]+)/i);return(m?m[1]:d).replace(/\s+/g," ").trim().slice(0,40)}
 
 let T=null;
+// Reads the text of the statement and shows what was found, or why it failed
+function load(t){const st=$("istat");$("imp").innerHTML="";T=null;
+ try{t=t.replace(/^\uFEFF/,"");
+  if(/^PK/.test(t)||t.indexOf("\u0000")>-1){st.textContent="This is an Excel or protected file, not a CSV. Open it in Excel, choose File > Save As > CSV, and pick that new file.";return}
+  const d=[",","\t",";"].sort((a,b)=>t.split(b).length-t.split(a).length)[0];
+  const rows=parseCSV(t,d).filter(r=>r.some(c=>c.trim()));
+  if(rows.length<2){st.textContent="Nothing readable in that file.";return}
+  const h=findHeader(rows);
+  const hdr=h>=0?rows[h]:rows[0].map((_,i)=>"Column "+(i+1));
+  st.textContent=h>=0?"Read "+(rows.length-h-1)+" rows. Skipped "+h+" lines above the table.":"Could not find the header row, so choose the columns yourself below.";
+  T={rows:rows.slice(h+1),hdr,map:h>=0?guess(hdr):{date:-1,desc:-1,debit:-1,credit:-1,amount:-1,drcr:-1}};
+  showMap()}
+ catch(e){st.textContent="Could not read that: "+e.message}}
 $("file").onchange=async ev=>{const f=ev.target.files[0];if(!f)return;
- const t=(await f.text()).replace(/^\uFEFF/,"");
- const d=[",","\t",";"].sort((a,b)=>t.split(b).length-t.split(a).length)[0];
- const rows=parseCSV(t,d).filter(r=>r.some(c=>c.trim()));
- const h=findHeader(rows);
- const hdr=h>=0?rows[h]:(rows[0]||[]).map((_,i)=>"Column "+(i+1));
- T={rows:rows.slice(h+1),hdr,map:h>=0?guess(hdr):{date:-1,desc:-1,debit:-1,credit:-1,amount:-1,drcr:-1}};
- showMap()};
+ $("istat").textContent="Reading "+f.name+"...";
+ try{const t=await f.text();ev.target.value="";load(t)}catch(e){$("istat").textContent="Could not open that file: "+e.message}};
+$("pbtn").onclick=()=>{const t=$("paste").value;if(!t.trim()){$("istat").textContent="Paste some rows first.";return}load(t)};
 
 const LBL={date:"Date",desc:"Description",debit:"Debit",credit:"Credit",amount:"Amount (if one column)",drcr:"Dr/Cr marker (if any)"};
 function showMap(){const box=$("imp");box.innerHTML="";
@@ -178,7 +191,7 @@ function preview(){const m=T.map,out=[];
   tb.append(tr)});
  btn.onclick=()=>{const sel=out.filter(o=>o.on);
   sel.forEach((o,i)=>data.push({id:Date.now()+i,type:o.type,amount:o.amount,category:o.category,note:o.note,date:o.date}));
-  save();render();T=null;$("file").value="";$("imp").textContent=sel.length+" entries added."};
+  save();render();T=null;$("paste").value="";$("imp").textContent="";$("istat").textContent=sel.length+" entries added."};
  pv.append(el("div",{className:"scroll"},tb),btn);cnt()}
 
 // ===== 5. SCREEN: totals, category bars, list =====
@@ -201,14 +214,14 @@ function render(){let i=0,o=0;const by={};
 $("send").onclick=async()=>{const m=$("smsg"),to=$("em").value.trim();
  if(!/^\S+@\S+\.\S+$/.test(to)){m.textContent="Enter a valid email address.";return}
  if(!window.emailjs||EMAILJS.key.startsWith("YOUR")){m.textContent="Email is not set up yet. Add the EmailJS keys in the code.";return}
- const now=new Date(),v=$("per").value;let from,to=now;
+ const now=new Date(),v=$("per").value;let from,end=now;
  if(v=="m")from=new Date(now.getFullYear(),now.getMonth(),1);
- else if(v=="p"){from=new Date(now.getFullYear(),now.getMonth()-1,1);to=new Date(now.getFullYear(),now.getMonth(),0)}
+ else if(v=="p"){from=new Date(now.getFullYear(),now.getMonth()-1,1);end=new Date(now.getFullYear(),now.getMonth(),0)}
  else if(v=="a")from=new Date(2000,0,1);
  else from=new Date(now-6*864e5);
- const a=iso(from),b=iso(to);let i=0,o=0;const by={};
+ const a=iso(from),b=iso(end);let i=0,o=0;const by={};
  data.filter(e=>e.date>=a&&e.date<=b).forEach(e=>{if(e.type=="income")i+=e.amount;else{o+=e.amount;by[e.category]=(by[e.category]||0)+e.amount}});
- const msg="Summary for "+a+" to "+b+". Income "+inr(i)+", expenses "+inr(o)+", balance "+inr(i-o)+". Spending by category: "+(Object.keys(by).map(c=>c+" "+inr(by[c])).join(", ")||"none")+".";
+ const msg="Summary for "+(v=="a"?"all time":a+" to "+b)+". Income "+inr(i)+", expenses "+inr(o)+", balance "+inr(i-o)+". Spending by category: "+(Object.keys(by).map(c=>c+" "+inr(by[c])).join(", ")||"none")+".";
  m.textContent="Sending...";
  try{await emailjs.send(EMAILJS.service,EMAILJS.template,{to_email:to,message:msg});m.textContent="Sent. Check your inbox."}
  catch(e){m.textContent="Could not send. Check the EmailJS keys."}};
