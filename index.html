@@ -31,6 +31,7 @@
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4.4.1/dist/email.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
     body {
@@ -113,7 +114,7 @@
             <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
           </div>
           <div>
-            <h3 class="text-base font-bold text-slate-900 dark:text-white">How to Upload a CSV Bank Statement</h3>
+            <h3 class="text-base font-bold text-slate-900 dark:text-white">How to Upload a CSV / Excel Bank Statement</h3>
             <p class="text-xs text-slate-500 dark:text-slate-400">3 quick steps for first-time users</p>
           </div>
         </div>
@@ -127,7 +128,7 @@
           <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center shrink-0">1</span>
           <div>
             <p class="font-semibold text-slate-900 dark:text-white">Export CSV from your bank app or netbanking</p>
-            <p class="text-xs mt-0.5">Open your bank portal (SBI, HDFC, ICICI, Axis, Kotak, etc.), go to <strong>Account Statement</strong>, pick your dates, and select <strong>Download as CSV</strong> (or Excel → Save As CSV).</p>
+            <p class="text-xs mt-0.5">Open your bank portal (SBI, HDFC, ICICI, Axis, Kotak, etc.), go to <strong>Account Statement</strong>, pick your dates, and select <strong>Download as CSV</strong> or <strong>Excel (.xlsx / .xls)</strong>—both work directly here.</p>
           </div>
         </li>
         <li class="flex gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
@@ -489,7 +490,7 @@
               </div>
               <div>
                 <h2 class="text-base font-semibold text-slate-900 dark:text-white">Upload Bank Statement</h2>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Auto-reads &amp; categorizes CSV (recommended) or text-based PDF</p>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Auto-reads &amp; categorizes CSV, Excel (.xlsx/.xls), or text-based PDF</p>
               </div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
@@ -506,12 +507,12 @@
 
           <!-- Dropzone -->
           <div id="dropZone" class="border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-6 text-center cursor-pointer hover:border-indigo-400 dark:hover:border-indigo-500 bg-slate-50/70 dark:bg-slate-800/40 transition">
-            <input id="statementFileInput" type="file" accept=".csv,.pdf" class="hidden" />
+            <input id="statementFileInput" type="file" accept=".csv,.xlsx,.xls,.pdf" class="hidden" />
             <div class="w-12 h-12 mx-auto rounded-2xl bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-3">
               <i data-lucide="upload-cloud" class="w-6 h-6"></i>
             </div>
             <p class="text-sm font-medium text-slate-800 dark:text-slate-100">Drop your bank statement here, or <span class="text-indigo-600 dark:text-indigo-400 underline">browse</span></p>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Supports <strong>.CSV</strong> (best accuracy) and text-based <strong>.PDF</strong> files</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Supports <strong>.CSV</strong>, <strong>.XLSX / .XLS</strong> (Excel), and text-based <strong>.PDF</strong> files</p>
           </div>
 
           <!-- Upload Status -->
@@ -522,10 +523,10 @@
         <div class="mt-5 p-3.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/50 text-xs text-amber-900 dark:text-amber-200 space-y-1">
           <p class="font-semibold flex items-center gap-1.5">
             <i data-lucide="info" class="w-3.5 h-3.5 shrink-0"></i>
-            Tip: CSV vs PDF Bank Statements
+            Tip: CSV, Excel &amp; PDF Bank Statements
           </p>
           <p class="text-amber-800/90 dark:text-amber-300/90 leading-relaxed">
-            <strong>CSV</strong> is recommended because every column (Date, Description, Debit, Credit) is structured cleanly. <strong>PDF</strong> works for digital text statements, though bank layouts vary—you can fix any guessed category right in the table below.
+            <strong>CSV &amp; Excel (.xlsx/.xls)</strong> give the highest accuracy because columns (Date, Description, Debit, Credit) are structured cleanly. <strong>PDF</strong> works for digital text statements too—and you can fix any guessed category right in the table below.
           </p>
         </div>
       </div>
@@ -1495,6 +1496,8 @@
         const isCredit = tx.type === 'credit';
         const sourceBadge = tx.source === 'csv'
           ? '<span class="ml-1.5 px-1.5 py-0.5 text-[10px] font-medium rounded bg-teal-100 text-teal-700 dark:bg-teal-900/50 dark:text-teal-300">CSV</span>'
+          : tx.source === 'excel'
+          ? '<span class="ml-1.5 px-1.5 py-0.5 text-[10px] font-medium rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">XLSX</span>'
           : tx.source === 'pdf'
           ? '<span class="ml-1.5 px-1.5 py-0.5 text-[10px] font-medium rounded bg-violet-100 text-violet-700 dark:bg-violet-900/50 dark:text-violet-300">PDF</span>'
           : '';
@@ -1853,6 +1856,23 @@
       return imported;
     }
 
+    async function parseExcelFile(file) {
+      if (!window.XLSX) {
+        throw new Error('Excel reader library is still loading. Please try again in a moment.');
+      }
+      const buffer = await file.arrayBuffer();
+      const workbook = XLSX.read(buffer, { type: 'array', cellDates: true });
+      const firstSheetName = workbook.SheetNames[0];
+      if (!firstSheetName) return [];
+      const sheet = workbook.Sheets[firstSheetName];
+      const csvText = XLSX.utils.sheet_to_csv(sheet, { rawNumbers: false });
+      return parseCSVText(csvText).map((tx, idx) => ({
+        ...tx,
+        id: 'xls_' + Date.now() + '_' + idx,
+        source: 'excel'
+      }));
+    }
+
     async function handleStatementFile(file) {
       if (!file) return;
       const statusEl = document.getElementById('uploadStatus');
@@ -1867,10 +1887,12 @@
         if (ext === 'csv') {
           const text = await file.text();
           parsed = parseCSVText(text);
+        } else if (ext === 'xlsx' || ext === 'xls') {
+          parsed = await parseExcelFile(file);
         } else if (ext === 'pdf') {
           parsed = await parsePDFFile(file);
         } else {
-          throw new Error('Please upload a .CSV or .PDF bank statement file.');
+          throw new Error('Please upload a .CSV, .XLSX, .XLS, or .PDF bank statement file.');
         }
 
         if (parsed.length === 0) {
