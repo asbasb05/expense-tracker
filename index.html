@@ -260,7 +260,7 @@
             <i data-lucide="landmark" class="w-6 h-6"></i>
           </div>
           <div class="min-w-0">
-            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Remaining in Bank Account</span>
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Bank Balance Right Now</span>
             <p id="bankRemainingDisplay" class="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white truncate">₹0</p>
             <p id="bankRemainingFormula" class="text-[11px] text-slate-500 dark:text-slate-400">Starting + Credits − Debits</p>
           </div>
@@ -327,13 +327,13 @@
       <div class="soft-card bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm relative overflow-hidden">
         <div class="absolute top-0 right-0 w-24 h-24 bg-indigo-500/10 dark:bg-indigo-400/10 rounded-bl-full pointer-events-none"></div>
         <div class="flex items-center justify-between mb-3">
-          <span class="text-xs font-semibold uppercase tracking-wider text-indigo-700 dark:text-indigo-400">Net Balance</span>
+          <span class="text-xs font-semibold uppercase tracking-wider text-indigo-700 dark:text-indigo-400">Money Left</span>
           <div class="w-8 h-8 rounded-lg bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
             <i data-lucide="scale" class="w-4 h-4"></i>
           </div>
         </div>
         <p id="statBalance" class="text-2xl font-bold text-slate-900 dark:text-white">₹0</p>
-        <p id="statBalanceSub" class="text-xs text-slate-500 dark:text-slate-400 mt-1">Credits minus debits</p>
+        <p id="statBalanceSub" class="text-xs text-slate-500 dark:text-slate-400 mt-1">Total money remaining</p>
       </div>
 
       <!-- Top Expense Category -->
@@ -603,7 +603,7 @@
             <p id="histPeriodDebits" class="text-base font-bold text-slate-900 dark:text-white mt-0.5">₹0</p>
           </div>
           <div class="p-3 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/50">
-            <span class="text-[11px] font-medium text-indigo-700 dark:text-indigo-400">Period Net</span>
+            <span class="text-[11px] font-medium text-indigo-700 dark:text-indigo-400">In − Out</span>
             <p id="histPeriodNet" class="text-base font-bold text-slate-900 dark:text-white mt-0.5">₹0</p>
           </div>
           <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700">
@@ -638,6 +638,15 @@
             Clear All
           </button>
         </div>
+      </div>
+
+      <!-- Duplicate Detection Banner -->
+      <div id="duplicateBanner" class="hidden mb-4 p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-900 dark:text-amber-200">
+        <div class="flex items-center gap-2">
+          <i data-lucide="copy" class="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0"></i>
+          <span id="duplicateBannerText">Possible duplicate entries detected.</span>
+        </div>
+        <button id="removeDuplicatesBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white transition shrink-0">Remove Duplicates</button>
       </div>
 
       <div class="overflow-x-auto">
@@ -1193,7 +1202,8 @@
       const debits = transactions.filter(t => t.type === 'debit');
       const totalCredits = credits.reduce((s, t) => s + t.amount, 0);
       const totalDebits = debits.reduce((s, t) => s + t.amount, 0);
-      const net = totalCredits - totalDebits;
+      const cashFlow = totalCredits - totalDebits;
+      const totalRemaining = startingBankBalance + cashFlow;
       renderBankGuard(totalCredits, totalDebits);
 
       document.getElementById('statCredits').textContent = formatINR(totalCredits);
@@ -1203,9 +1213,9 @@
       document.getElementById('statDebitsCount').textContent = `${debits.length} debit ${debits.length === 1 ? 'entry' : 'entries'}`;
 
       const balEl = document.getElementById('statBalance');
-      balEl.textContent = (net < 0 ? '-' : '') + formatINR(Math.abs(net));
-      balEl.className = `text-2xl font-bold ${net >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`;
-      document.getElementById('statBalanceSub').textContent = net >= 0 ? 'Healthy positive balance' : 'Spending exceeds credits';
+      balEl.textContent = (totalRemaining < 0 ? '-' : '') + formatINR(Math.abs(totalRemaining));
+      balEl.className = `text-2xl font-bold ${totalRemaining >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`;
+      document.getElementById('statBalanceSub').textContent = `Total remaining (In − Out: ${(cashFlow < 0 ? '-' : '') + formatINR(Math.abs(cashFlow))})`;
 
       // Top Spend
       if (debits.length === 0) {
@@ -1495,8 +1505,37 @@
         return;
       }
 
+      // Count occurrences across all transactions to mark possible duplicates
+      const keyCounts = new Map();
+      transactions.forEach(t => {
+        const k = `${t.date}|${t.amount}|${t.type}`;
+        keyCounts.set(k, (keyCounts.get(k) || 0) + 1);
+      });
+      const dupKeys = new Set();
+      let extraDupCount = 0;
+      keyCounts.forEach((count, k) => {
+        if (count > 1) {
+          dupKeys.add(k);
+          extraDupCount += count - 1;
+        }
+      });
+
+      const dupBanner = document.getElementById('duplicateBanner');
+      if (dupBanner) {
+        if (extraDupCount > 0) {
+          document.getElementById('duplicateBannerText').textContent = `Found ${extraDupCount} possible duplicate ${extraDupCount === 1 ? 'entry' : 'entries'} (same date, amount & type). Highlighted in amber below.`;
+          dupBanner.classList.remove('hidden');
+        } else {
+          dupBanner.classList.add('hidden');
+        }
+      }
+
       emptyEl.classList.add('hidden');
       tbody.innerHTML = filtered.map(tx => {
+        const isDupRow = dupKeys.has(`${tx.date}|${tx.amount}|${tx.type}`);
+        const dupBadge = isDupRow
+          ? '<span class="ml-1.5 px-1.5 py-0.5 text-[10px] font-semibold rounded bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">Duplicate?</span>'
+          : '';
         const cats = tx.type === 'credit' ? CREDIT_CATEGORIES : DEBIT_CATEGORIES;
         const catOptions = cats.map(c =>
           `<option value="${c}" ${c === tx.category ? 'selected' : ''}>${c}</option>`
@@ -1512,10 +1551,10 @@
           : '';
 
         return `
-          <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+          <tr class="${isDupRow ? 'bg-amber-50/60 dark:bg-amber-950/20 ' : ''}hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
             <td class="py-3 px-3 text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">${tx.date}</td>
             <td class="py-3 px-3 font-medium text-slate-800 dark:text-slate-100 max-w-xs truncate" title="${escapeHtml(tx.description)}">
-              ${escapeHtml(tx.description)}${sourceBadge}
+              ${escapeHtml(tx.description)}${sourceBadge}${dupBadge}
             </td>
             <td class="py-3 px-3 whitespace-nowrap">
               <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${isCredit ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300' : 'bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300'}">
@@ -1633,8 +1672,8 @@
         `Transactions Included: ${ranged.length}`,
         `Total Credits: ${formatINR(totalCredits)}`,
         `Total Debits: ${formatINR(totalDebits)}`,
-        `Net Balance: ${(netBalance < 0 ? '-' : '') + formatINR(Math.abs(netBalance))}`,
-        `Remaining Bank Balance: ${(() => { const allCr = transactions.filter(t => t.type === 'credit').reduce((s, t) => s + t.amount, 0); const allDr = transactions.filter(t => t.type === 'debit').reduce((s, t) => s + t.amount, 0); const rem = startingBankBalance + allCr - allDr; return (rem < 0 ? '-' : '') + formatINR(Math.abs(rem)); })()} (Spending Limit: ${formatINR(spendingLimit)})`,
+        `In − Out (This Period): ${(netBalance < 0 ? '-' : '') + formatINR(Math.abs(netBalance))}`,
+        `Total Money Remaining: ${(() => { const allCr = transactions.filter(t => t.type === 'credit').reduce((s, t) => s + t.amount, 0); const allDr = transactions.filter(t => t.type === 'debit').reduce((s, t) => s + t.amount, 0); const rem = startingBankBalance + allCr - allDr; return (rem < 0 ? '-' : '') + formatINR(Math.abs(rem)); })()} (Spending Limit: ${formatINR(spendingLimit)})`,
         ``,
         `Spending by Category:`,
         catLines.length ? catLines.join('\n') : '• No expenses in this date range.'
@@ -1990,9 +2029,11 @@
         ? parsed.detectedBalance
         : null;
 
-      const existingKeys = new Set(transactions.map(t => `${t.date}|${t.amount}|${t.type}`));
+      const seenKeys = new Set(transactions.map(t => `${t.date}|${t.amount}|${t.type}`));
       const items = parsed.map(tx => {
-        const isDup = existingKeys.has(`${tx.date}|${tx.amount}|${tx.type}`);
+        const key = `${tx.date}|${tx.amount}|${tx.type}`;
+        const isDup = seenKeys.has(key);
+        seenKeys.add(key);
         return { ...tx, dup: isDup, selected: !isDup };
       });
 
@@ -2309,6 +2350,32 @@
       document.getElementById('themeToggleBtn').addEventListener('click', () => {
         const isDark = document.documentElement.classList.contains('dark');
         setTheme(!isDark, true);
+      });
+
+      // Remove Duplicate Entries
+      document.getElementById('removeDuplicatesBtn').addEventListener('click', () => {
+        const seen = new Set();
+        const unique = [];
+        let removed = 0;
+        transactions.forEach(t => {
+          const k = `${t.date}|${t.amount}|${t.type}`;
+          if (seen.has(k)) {
+            removed++;
+          } else {
+            seen.add(k);
+            unique.push(t);
+          }
+        });
+        if (removed === 0) {
+          showToast('No duplicate entries found.', 'info');
+          return;
+        }
+        openConfirm(`Remove ${removed} Duplicate${removed === 1 ? '' : 's'}?`, `This will keep one copy of each matching date + amount + type entry and remove ${removed} extra duplicate(s).`, () => {
+          transactions = unique;
+          saveTransactions();
+          renderAll();
+          showToast(`Removed ${removed} duplicate ${removed === 1 ? 'entry' : 'entries'}!`, 'success');
+        });
       });
 
       // Clear All
