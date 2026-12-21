@@ -135,7 +135,7 @@
           <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center shrink-0">2</span>
           <div>
             <p class="font-semibold text-slate-900 dark:text-white">Check that your file has standard columns</p>
-            <p class="text-xs mt-0.5">CampusWallet automatically detects columns like <code class="px-1 rounded bg-slate-200 dark:bg-slate-700">Date</code>, <code class="px-1 rounded bg-slate-200 dark:bg-slate-700">Description</code>, <code class="px-1 rounded bg-slate-200 dark:bg-slate-700">Debit</code>, and <code class="px-1 rounded bg-slate-200 dark:bg-slate-700">Credit</code> (or <code class="px-1 rounded bg-slate-200 dark:bg-slate-700">Amount</code> + <code class="px-1 rounded bg-slate-200 dark:bg-slate-700">Type</code>).</p>
+            <p class="text-xs mt-0.5">CampusWallet automatically detects columns like <code class="px-1 rounded bg-slate-200 dark:bg-slate-700">Date</code>, <code class="px-1 rounded bg-slate-200 dark:bg-slate-700">Description</code>, <code class="px-1 rounded bg-slate-200 dark:bg-slate-700">Debit</code>, and <code class="px-1 rounded bg-slate-200 dark:bg-slate-700">Credit</code> (or <code class="px-1 rounded bg-slate-200 dark:bg-slate-700">Amount</code> + <code class="px-1 rounded bg-slate-200 dark:bg-slate-700">Type</code>). If a <code class="px-1 rounded bg-slate-200 dark:bg-slate-700">Balance</code> column is included, your remaining bank balance syncs automatically.</p>
           </div>
         </li>
         <li class="flex gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
@@ -1712,14 +1712,24 @@
       const creditCol = headers.findIndex(h => h.includes('credit') || h.includes('deposit') || h === 'cr');
       const amountCol = headers.findIndex(h => h.includes('amount') || h.includes('value'));
       const typeCol = headers.findIndex(h => h.includes('type') || h === 'dr/cr' || h === 'cr/dr');
+      const balCol = headers.findIndex(h => h.includes('balance') || h.includes('closing') || h === 'bal');
 
       const imported = [];
+      const balanceRecords = [];
       for (let i = headerIdx + 1; i < lines.length; i++) {
         const cols = parseCSVLine(lines[i]);
         if (cols.length < 2) continue;
 
         const date = normalizeDate(dateCol >= 0 ? cols[dateCol] : cols[0]);
         const desc = (descCol >= 0 ? cols[descCol] : cols[1]) || 'Bank Transaction';
+
+        if (balCol >= 0 && cols[balCol] !== undefined && String(cols[balCol]).trim() !== '') {
+          const rawBalStr = String(cols[balCol]).replace(/[₹$,\s]/g, '').replace(/Cr|Dr/gi, '');
+          const balNum = parseFloat(rawBalStr);
+          if (!isNaN(balNum)) {
+            balanceRecords.push({ date, balance: balNum });
+          }
+        }
 
         let amount = 0;
         let type = 'debit';
@@ -1761,6 +1771,15 @@
           });
         }
       }
+
+      let detectedBalance = null;
+      if (balanceRecords.length > 0) {
+        const firstRec = balanceRecords[0];
+        const lastRec = balanceRecords[balanceRecords.length - 1];
+        // Handle both newest-first and oldest-first bank statements
+        detectedBalance = firstRec.date > lastRec.date ? firstRec.balance : lastRec.balance;
+      }
+      imported.detectedBalance = detectedBalance;
       return imported;
     }
 
@@ -1841,11 +1860,14 @@
       if (!firstSheetName) return [];
       const sheet = workbook.Sheets[firstSheetName];
       const csvText = XLSX.utils.sheet_to_csv(sheet, { rawNumbers: false });
-      return parseCSVText(csvText).map((tx, idx) => ({
+      const parsedCsv = parseCSVText(csvText);
+      const mapped = parsedCsv.map((tx, idx) => ({
         ...tx,
         id: 'xls_' + Date.now() + '_' + idx,
         source: 'excel'
       }));
+      mapped.detectedBalance = parsedCsv.detectedBalance !== undefined ? parsedCsv.detectedBalance : null;
+      return mapped;
     }
 
     async function handleStatementFile(file) {
@@ -1878,13 +1900,28 @@
           return;
         }
 
+        const detectedBalance = typeof parsed.detectedBalance === 'number' && !isNaN(parsed.detectedBalance)
+          ? parsed.detectedBalance
+          : null;
+
         transactions = [...parsed, ...transactions];
         saveTransactions();
+
+        let balanceNote = '';
+        if (detectedBalance !== null) {
+          const allCr = transactions.filter(t => t.type === 'credit').reduce((s, t) => s + t.amount, 0);
+          const allDr = transactions.filter(t => t.type === 'debit').reduce((s, t) => s + t.amount, 0);
+          startingBankBalance = Math.round((detectedBalance - allCr + allDr) * 100) / 100;
+          document.getElementById('startingBalanceInput').value = startingBankBalance;
+          saveBudgetSettings();
+          balanceNote = ` Bank balance synced to ${formatINR(detectedBalance)} from statement.`;
+        }
+
         renderAll();
 
         statusEl.className = 'mt-4 p-3.5 rounded-xl text-xs border bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200';
-        statusEl.textContent = `Imported ${parsed.length} transactions from ${file.name} and auto-categorized them! Review or edit any category below.`;
-        showToast(`Imported ${parsed.length} transactions from ${ext.toUpperCase()}`, 'success');
+        statusEl.textContent = `Imported ${parsed.length} transactions from ${file.name} and auto-categorized them!${balanceNote} Review or edit any category in the History tab.`;
+        showToast(`Imported ${parsed.length} transactions${detectedBalance !== null ? ' & synced bank balance' : ''}`, 'success');
       } catch (err) {
         statusEl.className = 'mt-4 p-3.5 rounded-xl text-xs border bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200';
         statusEl.textContent = err.message || 'Failed to parse file.';
@@ -1893,7 +1930,7 @@
 
     // Download Blank CSV Template
     function downloadSampleCSV() {
-      const csv = 'Date,Description,Debit,Credit\n';
+      const csv = 'Date,Description,Debit,Credit,Balance\n';
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
