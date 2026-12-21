@@ -501,15 +501,15 @@
             </div>
           </div>
 
-          <!-- Dropzone -->
-          <div id="dropZone" class="border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-6 text-center cursor-pointer hover:border-indigo-400 dark:hover:border-indigo-500 bg-slate-50/70 dark:bg-slate-800/40 transition">
-            <input id="statementFileInput" type="file" accept=".csv,.xlsx,.xls,.pdf" class="hidden" />
+          <!-- Dropzone (label avoids click-bubbling bugs across browsers) -->
+          <input id="statementFileInput" type="file" accept=".csv,.xlsx,.xls,.pdf,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/pdf" class="hidden" />
+          <label for="statementFileInput" id="dropZone" class="block border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-6 text-center cursor-pointer hover:border-indigo-400 dark:hover:border-indigo-500 bg-slate-50/70 dark:bg-slate-800/40 transition">
             <div class="w-12 h-12 mx-auto rounded-2xl bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-3">
               <i data-lucide="upload-cloud" class="w-6 h-6"></i>
             </div>
-            <p class="text-sm font-medium text-slate-800 dark:text-slate-100">Drop your bank statement here, or <span class="text-indigo-600 dark:text-indigo-400 underline">browse</span></p>
+            <p class="text-sm font-medium text-slate-800 dark:text-slate-100">Drop your bank statement here, or <span class="text-indigo-600 dark:text-indigo-400 underline">browse files</span></p>
             <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Supports <strong>.CSV</strong>, <strong>.XLSX / .XLS</strong> (Excel), and text-based <strong>.PDF</strong> files</p>
-          </div>
+          </label>
 
           <!-- Upload Status -->
           <div id="uploadStatus" class="hidden mt-4 p-3.5 rounded-xl text-xs border"></div>
@@ -1672,15 +1672,31 @@
       return isNaN(n) ? 0 : n;
     }
 
-    function parseCSVLine(line) {
+    function detectDelimiter(line) {
+      const counts = {
+        ',': (line.match(/,/g) || []).length,
+        '\t': (line.match(/\t/g) || []).length,
+        ';': (line.match(/;/g) || []).length
+      };
+      if (counts['\t'] > counts[','] && counts['\t'] >= counts[';']) return '\t';
+      if (counts[';'] > counts[','] && counts[';'] > counts['\t']) return ';';
+      return ',';
+    }
+
+    function parseCSVLine(line, delimiter = ',') {
       const result = [];
       let cur = '';
       let inQuotes = false;
       for (let i = 0; i < line.length; i++) {
         const ch = line[i];
         if (ch === '"') {
-          inQuotes = !inQuotes;
-        } else if (ch === ',' && !inQuotes) {
+          if (inQuotes && line[i + 1] === '"') {
+            cur += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (ch === delimiter && !inQuotes) {
           result.push(cur.trim());
           cur = '';
         } else {
@@ -1692,35 +1708,70 @@
     }
 
     function parseCSVText(text) {
-      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const cleanText = String(text || '').replace(/^\uFEFF/, '');
+      const lines = cleanText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
       if (lines.length < 2) return [];
 
-      // Find header row
-      let headerIdx = 0;
-      for (let i = 0; i < Math.min(lines.length, 10); i++) {
+      // Scan up to 60 lines to skip bank metadata headers (SBI, HDFC, ICICI, Axis, etc.)
+      let headerIdx = -1;
+      for (let i = 0; i < Math.min(lines.length, 60); i++) {
         const low = lines[i].toLowerCase();
-        if (low.includes('date') && (low.includes('amount') || low.includes('debit') || low.includes('withdrawal') || low.includes('credit'))) {
+        const hasDate = low.includes('date') || low.includes('dt');
+        const hasMoneyCol = (
+          low.includes('amount') || low.includes('amt') ||
+          low.includes('debit') || low.includes('credit') ||
+          low.includes('withdraw') || low.includes('deposit') ||
+          /\bdr\b|\bcr\b/.test(low)
+        );
+        if (hasDate && hasMoneyCol) {
           headerIdx = i;
           break;
         }
       }
+      if (headerIdx === -1) headerIdx = 0;
 
-      const headers = parseCSVLine(lines[headerIdx]).map(h => h.toLowerCase());
-      const dateCol = headers.findIndex(h => h.includes('date'));
-      const descCol = headers.findIndex(h => h.includes('desc') || h.includes('narr') || h.includes('partic') || h.includes('remark') || h.includes('merchant'));
-      const debitCol = headers.findIndex(h => h.includes('debit') || h.includes('withdraw') || h === 'dr');
-      const creditCol = headers.findIndex(h => h.includes('credit') || h.includes('deposit') || h === 'cr');
-      const amountCol = headers.findIndex(h => h.includes('amount') || h.includes('value'));
-      const typeCol = headers.findIndex(h => h.includes('type') || h === 'dr/cr' || h === 'cr/dr');
-      const balCol = headers.findIndex(h => h.includes('balance') || h.includes('closing') || h === 'bal');
+      const delimiter = detectDelimiter(lines[headerIdx]);
+      const headers = parseCSVLine(lines[headerIdx], delimiter).map(h => h.replace(/^"|"$/g, '').trim().toLowerCase());
+
+      const dateCol = headers.findIndex(h => h.includes('txn date') || h.includes('transaction date') || h === 'date' || h.includes('date'));
+      const descCol = headers.findIndex(h =>
+        h.includes('desc') || h.includes('narr') || h.includes('partic') ||
+        h.includes('remark') || h.includes('merchant') || h.includes('detail') ||
+        h.includes('memo') || h.includes('payee') || h.includes('note')
+      );
+      const debitCol = headers.findIndex(h =>
+        h.includes('debit') || h.includes('withdraw') || h.includes('paid out') ||
+        h.includes('expense') || /^dr\.?$/.test(h) || /\bdr\b/.test(h)
+      );
+      const creditCol = headers.findIndex(h =>
+        h.includes('credit') || h.includes('deposit') || h.includes('paid in') ||
+        h.includes('income') || /^cr\.?$/.test(h) || /\bcr\b/.test(h)
+      );
+      const amountCol = headers.findIndex(h =>
+        !h.includes('date') && (h.includes('amount') || h.includes('amt') || h === 'inr' || h === 'rs' || h === 'value')
+      );
+      const typeCol = headers.findIndex(h =>
+        h.includes('type') || h === 'dr/cr' || h === 'cr/dr' || h.includes('d/c') || h.includes('c/d')
+      );
+      const balCol = headers.findIndex(h =>
+        h.includes('balance') || h.includes('closing') || h === 'bal'
+      );
 
       const imported = [];
       const balanceRecords = [];
       for (let i = headerIdx + 1; i < lines.length; i++) {
-        const cols = parseCSVLine(lines[i]);
+        const cols = parseCSVLine(lines[i], delimiter);
         if (cols.length < 2) continue;
 
-        const date = normalizeDate(dateCol >= 0 ? cols[dateCol] : cols[0]);
+        const rawDateStr = (dateCol >= 0 ? cols[dateCol] : cols[0]) || '';
+        // Skip summary / footer lines like "Total", "Opening Balance", or blank date rows
+        const joinedLow = cols.join(' ').toLowerCase();
+        if (/^(opening balance|closing balance|total|statement summary)/.test(rawDateStr.toLowerCase()) ||
+            joinedLow.startsWith('total,')) {
+          continue;
+        }
+
+        const date = normalizeDate(rawDateStr);
         const desc = (descCol >= 0 ? cols[descCol] : cols[1]) || 'Bank Transaction';
 
         if (balCol >= 0 && cols[balCol] !== undefined && String(cols[balCol]).trim() !== '') {
@@ -1745,12 +1796,13 @@
             type = 'debit';
           }
         } else if (amountCol >= 0) {
-          const rawAmt = parseAmount(cols[amountCol]);
-          const typeStr = (typeCol >= 0 ? cols[typeCol] : '').toLowerCase();
-          if (typeStr.includes('cr') || typeStr.includes('credit') || typeStr.includes('deposit')) {
+          const rawCell = String(cols[amountCol] || '');
+          const rawAmt = parseAmount(rawCell);
+          const typeStr = (typeCol >= 0 ? cols[typeCol] : rawCell).toLowerCase();
+          if (/\bcr\b|credit|deposit/.test(typeStr)) {
             type = 'credit';
             amount = Math.abs(rawAmt);
-          } else if (typeStr.includes('dr') || typeStr.includes('debit') || typeStr.includes('withdraw')) {
+          } else if (/\bdr\b|debit|withdraw/.test(typeStr)) {
             type = 'debit';
             amount = Math.abs(rawAmt);
           } else {
@@ -1776,7 +1828,6 @@
       if (balanceRecords.length > 0) {
         const firstRec = balanceRecords[0];
         const lastRec = balanceRecords[balanceRecords.length - 1];
-        // Handle both newest-first and oldest-first bank statements
         detectedBalance = firstRec.date > lastRec.date ? firstRec.balance : lastRec.balance;
       }
       imported.detectedBalance = detectedBalance;
@@ -1881,8 +1932,10 @@
 
       try {
         let parsed = [];
-        if (ext === 'csv') {
-          const text = await file.text();
+        if (ext === 'csv' || ext === 'txt') {
+          const text = typeof file.text === 'function'
+            ? await file.text()
+            : await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsText(file); });
           parsed = parseCSVText(text);
         } else if (ext === 'xlsx' || ext === 'xls') {
           parsed = await parseExcelFile(file);
@@ -2178,7 +2231,6 @@
       // File Upload Dropzone
       const dropZone = document.getElementById('dropZone');
       const fileInput = document.getElementById('statementFileInput');
-      dropZone.addEventListener('click', () => fileInput.click());
       fileInput.addEventListener('change', (e) => {
         if (e.target.files && e.target.files[0]) {
           handleStatementFile(e.target.files[0]);
