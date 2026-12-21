@@ -1683,55 +1683,82 @@
       return ',';
     }
 
-    function parseCSVLine(line, delimiter = ',') {
-      const result = [];
+    // RFC-4180 multi-line CSV parser (handles newlines inside quoted bank descriptions)
+    function parseCSVRows(text, delimiter = ',') {
+      const rows = [];
+      let row = [];
       let cur = '';
       let inQuotes = false;
-      for (let i = 0; i < line.length; i++) {
-        const ch = line[i];
+
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
         if (ch === '"') {
-          if (inQuotes && line[i + 1] === '"') {
+          if (inQuotes && text[i + 1] === '"') {
             cur += '"';
             i++;
           } else {
             inQuotes = !inQuotes;
           }
         } else if (ch === delimiter && !inQuotes) {
-          result.push(cur.trim());
+          row.push(cur.replace(/\s+/g, ' ').trim());
           cur = '';
+        } else if ((ch === '\n' || ch === '\r') && !inQuotes) {
+          if (ch === '\r' && text[i + 1] === '\n') i++;
+          row.push(cur.replace(/\s+/g, ' ').trim());
+          if (row.some(cell => cell !== '')) rows.push(row);
+          row = [];
+          cur = '';
+        } else if ((ch === '\n' || ch === '\r') && inQuotes) {
+          if (ch === '\r' && text[i + 1] === '\n') i++;
+          cur += ' ';
         } else {
           cur += ch;
         }
       }
-      result.push(cur.trim());
-      return result;
+      if (cur !== '' || row.length > 0) {
+        row.push(cur.replace(/\s+/g, ' ').trim());
+        if (row.some(cell => cell !== '')) rows.push(row);
+      }
+      return rows;
     }
 
     function parseCSVText(text) {
       const cleanText = String(text || '').replace(/^\uFEFF/, '');
-      const lines = cleanText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-      if (lines.length < 2) return [];
+      if (!cleanText.trim()) return [];
 
-      // Scan up to 60 lines to skip bank metadata headers (SBI, HDFC, ICICI, Axis, etc.)
+      // Detect delimiter from the most likely header line in the first 60 raw lines
+      const sampleLines = cleanText.split(/\r?\n/).slice(0, 60);
+      let delimiter = ',';
+      for (const l of sampleLines) {
+        const low = l.toLowerCase();
+        if ((low.includes('date') || low.includes('dt')) && (low.includes('debit') || low.includes('credit') || low.includes('amount') || low.includes('withdraw'))) {
+          delimiter = detectDelimiter(l);
+          break;
+        }
+      }
+
+      const rows = parseCSVRows(cleanText, delimiter);
+      if (rows.length < 2) return [];
+
+      // Scan up to 60 logical rows to skip bank metadata headers (SBI, HDFC, ICICI, Axis, etc.)
       let headerIdx = -1;
-      for (let i = 0; i < Math.min(lines.length, 60); i++) {
-        const low = lines[i].toLowerCase();
-        const hasDate = low.includes('date') || low.includes('dt');
-        const hasMoneyCol = (
-          low.includes('amount') || low.includes('amt') ||
-          low.includes('debit') || low.includes('credit') ||
-          low.includes('withdraw') || low.includes('deposit') ||
-          /\bdr\b|\bcr\b/.test(low)
+      for (let i = 0; i < Math.min(rows.length, 60); i++) {
+        const lowCells = rows[i].map(c => c.toLowerCase());
+        const hasDate = lowCells.some(c => c === 'date' || c.includes('txn date') || c.includes('transaction date') || c.includes('date'));
+        const hasMoneyCol = lowCells.some(c =>
+          c.includes('amount') || c.includes('amt') ||
+          c.includes('debit') || c.includes('credit') ||
+          c.includes('withdraw') || c.includes('deposit') ||
+          /^dr\.?$|^cr\.?$/.test(c)
         );
-        if (hasDate && hasMoneyCol) {
+        if (hasDate && hasMoneyCol && rows[i].length >= 3) {
           headerIdx = i;
           break;
         }
       }
       if (headerIdx === -1) headerIdx = 0;
 
-      const delimiter = detectDelimiter(lines[headerIdx]);
-      const headers = parseCSVLine(lines[headerIdx], delimiter).map(h => h.replace(/^"|"$/g, '').trim().toLowerCase());
+      const headers = rows[headerIdx].map(h => h.replace(/^"|"$/g, '').trim().toLowerCase());
 
       const dateCol = headers.findIndex(h => h.includes('txn date') || h.includes('transaction date') || h === 'date' || h.includes('date'));
       const descCol = headers.findIndex(h =>
@@ -1759,20 +1786,20 @@
 
       const imported = [];
       const balanceRecords = [];
-      for (let i = headerIdx + 1; i < lines.length; i++) {
-        const cols = parseCSVLine(lines[i], delimiter);
+      for (let i = headerIdx + 1; i < rows.length; i++) {
+        const cols = rows[i];
         if (cols.length < 2) continue;
 
         const rawDateStr = (dateCol >= 0 ? cols[dateCol] : cols[0]) || '';
-        // Skip summary / footer lines like "Total", "Opening Balance", or blank date rows
         const joinedLow = cols.join(' ').toLowerCase();
-        if (/^(opening balance|closing balance|total|statement summary)/.test(rawDateStr.toLowerCase()) ||
-            joinedLow.startsWith('total,')) {
+        if (!rawDateStr ||
+            /^(opening balance|closing balance|total|statement summary|please do not|this is a computer)/.test(rawDateStr.toLowerCase()) ||
+            joinedLow.startsWith('total ')) {
           continue;
         }
 
         const date = normalizeDate(rawDateStr);
-        const desc = (descCol >= 0 ? cols[descCol] : cols[1]) || 'Bank Transaction';
+        const desc = ((descCol >= 0 ? cols[descCol] : cols[1]) || 'Bank Transaction').replace(/\s+/g, ' ').trim();
 
         if (balCol >= 0 && cols[balCol] !== undefined && String(cols[balCol]).trim() !== '') {
           const rawBalStr = String(cols[balCol]).replace(/[₹$,\s]/g, '').replace(/Cr|Dr/gi, '');
