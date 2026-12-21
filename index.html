@@ -1865,9 +1865,15 @@
 
         const rawDateStr = (dateCol >= 0 ? cols[dateCol] : cols[0]) || '';
         const joinedLow = cols.join(' ').toLowerCase();
+
+        // Stop immediately when reaching the bank Statement Summary / Totals section
+        if (/statement summary|brought forward|total debits|total credits|dr count|cr count|please do not share|this is a computer/.test(joinedLow)) {
+          break;
+        }
+
+        // Skip non-transaction rows whose Date cell is not a real date
         if (!rawDateStr ||
-            /^(opening balance|closing balance|total|statement summary|please do not|this is a computer)/.test(rawDateStr.toLowerCase()) ||
-            joinedLow.startsWith('total ')) {
+            !/^(\d{1,2}[\/\-\. ]\d{1,2}[\/\-\. ]\d{2,4}|\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2}|\d{1,2}[\s\-][A-Za-z]{3}[\s\-]\d{2,4})$/.test(rawDateStr.trim())) {
           continue;
         }
 
