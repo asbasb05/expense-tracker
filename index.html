@@ -165,7 +165,7 @@
       <div class="flex flex-wrap items-center justify-between gap-2">
         <button id="csvHelpDownloadBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-teal-50 text-teal-700 hover:bg-teal-100 dark:bg-teal-950/60 dark:text-teal-300 dark:hover:bg-teal-900/60 transition">
           <i data-lucide="download" class="w-3.5 h-3.5"></i>
-          Download Sample CSV to Try
+          Download Blank CSV Template
         </button>
         <button id="csvHelpDoneBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition">Got It</button>
       </div>
@@ -208,10 +208,6 @@
         <button id="openGuideBtn" type="button" title="Open new user guide" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-teal-50 text-teal-700 hover:bg-teal-100 dark:bg-teal-950/60 dark:text-teal-300 dark:hover:bg-teal-900/60 transition">
           <i data-lucide="help-circle" class="w-3.5 h-3.5"></i>
           <span>Guide</span>
-        </button>
-        <button id="resetDemoBtn" type="button" title="Restore sample student data" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-900/60 transition">
-          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
-          Sample Data
         </button>
         <button id="themeToggleBtn" type="button" aria-label="Toggle dark mode" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition">
           <span id="themeIconSun" class="hidden"><i data-lucide="sun" class="w-4 h-4 text-amber-400"></i></span>
@@ -274,11 +270,11 @@
         <div class="lg:col-span-4 grid grid-cols-2 gap-3">
           <div>
             <label for="startingBalanceInput" class="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">Starting Bank Balance (₹)</label>
-            <input id="startingBalanceInput" type="number" min="0" step="100" value="50000" class="w-full px-3 py-2 rounded-xl text-sm font-semibold bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <input id="startingBalanceInput" type="number" min="0" step="100" value="" placeholder="e.g. 50000" class="w-full px-3 py-2 rounded-xl text-sm font-semibold bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
           </div>
           <div>
             <label for="spendingLimitInput" class="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">Max Spending Limit (₹)</label>
-            <input id="spendingLimitInput" type="number" min="0" step="100" value="25000" class="w-full px-3 py-2 rounded-xl text-sm font-semibold bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <input id="spendingLimitInput" type="number" min="0" step="100" value="" placeholder="e.g. 25000" class="w-full px-3 py-2 rounded-xl text-sm font-semibold bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
           </div>
         </div>
 
@@ -500,7 +496,7 @@
               </button>
               <button id="downloadSampleCsvBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-teal-50 text-teal-700 hover:bg-teal-100 dark:bg-teal-950/60 dark:text-teal-300 dark:hover:bg-teal-900/60 transition">
                 <i data-lucide="download" class="w-3.5 h-3.5"></i>
-                Sample CSV
+                CSV Template
               </button>
             </div>
           </div>
@@ -850,23 +846,6 @@
       return '₹' + val.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
     }
 
-    function createSampleTransactions() {
-      return [
-        { id: 'tx_1', date: daysAgoISO(1), description: 'Swiggy — Masala Dosa & Filter Coffee', amount: 215, type: 'debit', category: 'Food & Dining', source: 'manual' },
-        { id: 'tx_2', date: daysAgoISO(2), description: 'Namma Metro Smart Card Top-up', amount: 300, type: 'debit', category: 'Transport & Commute', source: 'csv' },
-        { id: 'tx_3', date: daysAgoISO(3), description: 'Monthly Allowance from Parents', amount: 12000, type: 'credit', category: 'Allowance / Family', source: 'csv' },
-        { id: 'tx_4', date: daysAgoISO(4), description: 'Campus Xerox & Lab Record Binding', amount: 185, type: 'debit', category: 'Academics & Books', source: 'manual' },
-        { id: 'tx_5', date: daysAgoISO(5), description: 'Jio Prepaid 5G Recharge', amount: 349, type: 'debit', category: 'Housing & Bills', source: 'csv' },
-        { id: 'tx_6', date: daysAgoISO(6), description: 'Spotify Student Premium', amount: 59, type: 'debit', category: 'Entertainment & Subs', source: 'csv' },
-        { id: 'tx_7', date: daysAgoISO(8), description: 'PG Hostel Monthly Rent', amount: 6500, type: 'debit', category: 'Housing & Bills', source: 'csv' },
-        { id: 'tx_8', date: daysAgoISO(10), description: 'Zepto Instant Groceries & Snacks', amount: 480, type: 'debit', category: 'Shopping & Personal', source: 'csv' },
-        { id: 'tx_9', date: daysAgoISO(12), description: 'UI Design Freelance Mini-Project', amount: 3500, type: 'credit', category: 'Part-Time / Freelance', source: 'manual' },
-        { id: 'tx_10', date: daysAgoISO(15), description: 'College Canteen Lunch with Friends', amount: 160, type: 'debit', category: 'Food & Dining', source: 'manual' },
-        { id: 'tx_11', date: daysAgoISO(32), description: 'Merit Scholarship Installment', amount: 5000, type: 'credit', category: 'Scholarship / Stipend', source: 'csv' },
-        { id: 'tx_12', date: daysAgoISO(35), description: 'Amazon — Scientific Calculator', amount: 1150, type: 'debit', category: 'Academics & Books', source: 'csv' }
-      ];
-    }
-
     // App State
     let transactions = [];
     let currentManualType = 'debit';
@@ -875,14 +854,14 @@
     let pieChartInstance = null;
     let pendingConfirmAction = null;
 
-    const STORAGE_KEY = 'campuswallet_transactions_v1';
+    const STORAGE_KEY = 'campuswallet_transactions_v2';
     const THEME_KEY = 'campuswallet_theme_v1';
     const EMAILJS_KEY = 'campuswallet_emailjs_v1';
-    const BUDGET_KEY = 'campuswallet_budget_v1';
+    const BUDGET_KEY = 'campuswallet_budget_v2';
     const GUIDE_KEY = 'campuswallet_guide_seen_v1';
 
-    let startingBankBalance = 50000;
-    let spendingLimit = 25000;
+    let startingBankBalance = 0;
+    let spendingLimit = 0;
     let currentGuideStep = 0;
     let activeTab = 'dashboard';
     let historyMode = 'all'; // 'all' | 'month' | 'year' | 'range'
@@ -894,7 +873,7 @@
       },
       {
         title: '2. Add Expenses or Upload a Bank Statement',
-        body: `Log any credit or debit in <strong>Add Transaction Manually</strong> (typing a description auto-suggests the category), or drop a <strong>.CSV / .PDF bank statement</strong> into the uploader. Not sure how to export a CSV? Click <strong>How to Upload?</strong> or <strong>Sample CSV</strong> right inside the upload box.`
+        body: `Log any credit or debit in <strong>Add Transaction Manually</strong> (typing a description auto-suggests the category), or drop a <strong>.CSV / .PDF bank statement</strong> into the uploader. Not sure how to export a CSV? Click <strong>How to Upload?</strong> or <strong>CSV Template</strong> right inside the upload box.`
       },
       {
         title: '3. Browse History Month-Wise, Year-Wise &amp; Date-to-Date',
@@ -911,16 +890,12 @@
         const saved = localStorage.getItem(STORAGE_KEY);
         if (saved) {
           const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed)) {
-            transactions = parsed;
-          } else {
-            transactions = createSampleTransactions();
-          }
+          transactions = Array.isArray(parsed) ? parsed : [];
         } else {
-          transactions = createSampleTransactions();
+          transactions = [];
         }
       } catch (e) {
-        transactions = createSampleTransactions();
+        transactions = [];
       }
 
       try {
@@ -951,8 +926,8 @@
           spendingLimit = savedBudget.spendingLimit;
         }
       } catch (e) {}
-      document.getElementById('startingBalanceInput').value = startingBankBalance;
-      document.getElementById('spendingLimitInput').value = spendingLimit;
+      document.getElementById('startingBalanceInput').value = startingBankBalance > 0 ? startingBankBalance : '';
+      document.getElementById('spendingLimitInput').value = spendingLimit > 0 ? spendingLimit : '';
     }
 
     function saveBudgetSettings() {
@@ -1916,29 +1891,19 @@
       }
     }
 
-    // Download Sample CSV
+    // Download Blank CSV Template
     function downloadSampleCSV() {
-      const rows = [
-        ['Date', 'Description', 'Debit', 'Credit'],
-        [daysAgoISO(1), 'Zomato Order — Veg Biryani', '245', ''],
-        [daysAgoISO(2), 'Rapido Bike Ride to College', '75', ''],
-        [daysAgoISO(3), 'UPI Credit — Internship Stipend', '', '8000'],
-        [daysAgoISO(4), 'Stationery Shop Notebooks', '320', ''],
-        [daysAgoISO(5), 'BookMyShow Weekend Movie', '350', ''],
-        [daysAgoISO(6), 'Airtel WiFi Broadband Bill', '699', ''],
-        [daysAgoISO(7), 'Flipkart Refund Cashback', '', '450']
-      ];
-      const csv = rows.map(r => r.map(v => `"${v}"`).join(',')).join('\n');
+      const csv = 'Date,Description,Debit,Credit\n';
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'sample_student_bank_statement.csv';
+      a.download = 'bank_statement_template.csv';
       document.body.appendChild(a);
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      showToast('Downloaded sample_student_bank_statement.csv', 'info');
+      showToast('Downloaded blank bank_statement_template.csv', 'info');
     }
 
     // Send Email via EmailJS
@@ -2089,21 +2054,10 @@
         setTheme(!isDark, true);
       });
 
-      // Sample Data Reset
-      document.getElementById('resetDemoBtn').addEventListener('click', () => {
-        openConfirm('Load Sample Data?', 'This will replace your current list with sample student credit and debit transactions.', () => {
-          transactions = createSampleTransactions();
-          saveTransactions();
-          applyDatePreset(currentEmailPreset);
-          renderAll();
-          showToast('Sample student data loaded', 'info');
-        });
-      });
-
       // Clear All
       document.getElementById('clearAllBtn').addEventListener('click', () => {
         if (transactions.length === 0) return;
-        openConfirm('Clear All Transactions?', 'This will remove all transactions from the tracker. You can always reload sample data later.', () => {
+        openConfirm('Clear All Transactions?', 'This will permanently remove all saved transactions from this browser.', () => {
           transactions = [];
           saveTransactions();
           renderAll();
