@@ -501,18 +501,30 @@
             </div>
           </div>
 
-          <!-- Dropzone (label avoids click-bubbling bugs across browsers) -->
-          <input id="statementFileInput" type="file" accept=".csv,.xlsx,.xls,.pdf,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/pdf" class="hidden" />
-          <label for="statementFileInput" id="dropZone" class="block border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-6 text-center cursor-pointer hover:border-indigo-400 dark:hover:border-indigo-500 bg-slate-50/70 dark:bg-slate-800/40 transition">
+          <!-- Dropzone -->
+          <div id="dropZone" class="border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-6 text-center hover:border-indigo-400 dark:hover:border-indigo-500 bg-slate-50/70 dark:bg-slate-800/40 transition">
             <div class="w-12 h-12 mx-auto rounded-2xl bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-3">
               <i data-lucide="upload-cloud" class="w-6 h-6"></i>
             </div>
-            <p class="text-sm font-medium text-slate-800 dark:text-slate-100">Drop your bank statement here, or <span class="text-indigo-600 dark:text-indigo-400 underline">browse files</span></p>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Supports <strong>.CSV</strong>, <strong>.XLSX / .XLS</strong> (Excel), and text-based <strong>.PDF</strong> files</p>
-          </label>
+            <p class="text-sm font-medium text-slate-800 dark:text-slate-100 mb-2">Drop your bank statement here, or pick a file below</p>
+            <input id="statementFileInput" type="file" accept=".csv,.tsv,.txt,.xlsx,.xls,.pdf" class="mx-auto block text-xs text-slate-700 dark:text-slate-200 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-indigo-600 file:text-white hover:file:bg-indigo-700 file:cursor-pointer cursor-pointer" />
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-2.5">Supports <strong>.CSV</strong>, <strong>.XLSX / .XLS</strong> (Excel), and text-based <strong>.PDF</strong> files</p>
+          </div>
+
+          <!-- Paste CSV Fallback (works even when a browser/preview restricts file pickers) -->
+          <details class="mt-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/40 p-3">
+            <summary class="cursor-pointer text-xs font-semibold text-indigo-600 dark:text-indigo-400 select-none">File picker not opening? Paste CSV text directly instead</summary>
+            <div class="mt-2.5 space-y-2">
+              <textarea id="pasteCsvTextarea" rows="4" placeholder="Open your CSV file in Notepad / Excel, copy all text, and paste it here..." class="w-full p-2.5 rounded-lg text-xs font-mono bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+              <button id="importPastedCsvBtn" type="button" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white transition">Import Pasted CSV</button>
+            </div>
+          </details>
 
           <!-- Upload Status -->
           <div id="uploadStatus" class="hidden mt-4 p-3.5 rounded-xl text-xs border"></div>
+
+          <!-- Column Mapper & Import Preview -->
+          <div id="importPreviewBox" class="hidden mt-4 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3"></div>
         </div>
 
         <!-- Helpful CSV vs PDF Note -->
@@ -816,8 +828,12 @@
       ]
     };
 
-    function guessCategory(description, type) {
-      const text = (description || '').toLowerCase();
+    function guessCategory(description, type, shortNote) {
+      const keyNote = (shortNote || extractShortNote(description) || '').toLowerCase().trim();
+      if (keyNote && categoryRules[type + '|' + keyNote]) {
+        return categoryRules[type + '|' + keyNote];
+      }
+      const text = (description || '').replace(/\sAT\s+\d+.*$/i, '').toLowerCase();
       const rules = KEYWORD_RULES[type] || [];
       for (const rule of rules) {
         if (rule.keys.some(k => text.includes(k))) {
@@ -859,6 +875,8 @@
     const EMAILJS_KEY = 'campuswallet_emailjs_v1';
     const BUDGET_KEY = 'campuswallet_budget_v2';
     const GUIDE_KEY = 'campuswallet_guide_seen_v1';
+    const RULES_KEY = 'campuswallet_catrules_v1';
+    let categoryRules = {};
 
     let startingBankBalance = 0;
     let spendingLimit = 0;
@@ -918,6 +936,10 @@
       } catch (e) {}
 
       try {
+        categoryRules = JSON.parse(localStorage.getItem(RULES_KEY) || '{}') || {};
+      } catch (e) { categoryRules = {}; }
+
+      try {
         const savedBudget = JSON.parse(localStorage.getItem(BUDGET_KEY) || '{}');
         if (typeof savedBudget.startingBankBalance === 'number' && !isNaN(savedBudget.startingBankBalance)) {
           startingBankBalance = savedBudget.startingBankBalance;
@@ -934,6 +956,18 @@
       try {
         localStorage.setItem(BUDGET_KEY, JSON.stringify({ startingBankBalance, spendingLimit }));
       } catch (e) {}
+    }
+
+    function saveCategoryRule(type, note, cat) {
+      if (!note) return;
+      categoryRules[type + '|' + note.toLowerCase().trim()] = cat;
+      try { localStorage.setItem(RULES_KEY, JSON.stringify(categoryRules)); } catch (e) {}
+    }
+
+    function extractShortNote(desc) {
+      const clean = String(desc || '').replace(/\s+/g, ' ').trim();
+      const upiMatch = clean.match(/UPI\/(?:DR|CR)\/[^\/]*\/([^\/]+)/i);
+      return (upiMatch ? upiMatch[1] : clean.replace(/\sAT\s+\d+.*$/i, '')).trim().slice(0, 45);
     }
 
     function saveTransactions() {
@@ -1799,7 +1833,8 @@
         }
 
         const date = normalizeDate(rawDateStr);
-        const desc = ((descCol >= 0 ? cols[descCol] : cols[1]) || 'Bank Transaction').replace(/\s+/g, ' ').trim();
+        const rawDesc = ((descCol >= 0 ? cols[descCol] : cols[1]) || 'Bank Transaction').replace(/\s+/g, ' ').trim();
+        const desc = extractShortNote(rawDesc) || rawDesc;
 
         if (balCol >= 0 && cols[balCol] !== undefined && String(cols[balCol]).trim() !== '') {
           const rawBalStr = String(cols[balCol]).replace(/[₹$,\s]/g, '').replace(/Cr|Dr/gi, '');
@@ -1845,7 +1880,7 @@
             description: desc.replace(/^"|"$/g, ''),
             amount,
             type,
-            category: guessCategory(desc, type),
+            category: guessCategory(rawDesc, type, desc),
             source: 'csv'
           });
         }
@@ -1948,6 +1983,130 @@
       return mapped;
     }
 
+    function showImportPreview(parsed, sourceName) {
+      const box = document.getElementById('importPreviewBox');
+      const statusEl = document.getElementById('uploadStatus');
+      const detectedBalance = typeof parsed.detectedBalance === 'number' && !isNaN(parsed.detectedBalance)
+        ? parsed.detectedBalance
+        : null;
+
+      const existingKeys = new Set(transactions.map(t => `${t.date}|${t.amount}|${t.type}`));
+      const items = parsed.map(tx => {
+        const isDup = existingKeys.has(`${tx.date}|${tx.amount}|${tx.type}`);
+        return { ...tx, dup: isDup, selected: !isDup };
+      });
+
+      const dupCount = items.filter(i => i.dup).length;
+      box.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p class="text-xs font-semibold text-slate-800 dark:text-slate-100">Preview: ${items.length} rows found in ${escapeHtml(sourceName)}</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">
+              ${dupCount > 0 ? `${dupCount} possible duplicate(s) unticked. ` : ''}Change any category once to update matching payees &amp; remember it.
+              ${detectedBalance !== null ? ` Closing balance detected: <strong>${formatINR(detectedBalance)}</strong>.` : ''}
+            </p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="cancelImportBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 transition">Cancel</button>
+            <button id="confirmImportBtn" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition"></button>
+          </div>
+        </div>
+        <div class="overflow-x-auto max-h-64 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead class="sticky top-0 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+              <tr>
+                <th class="py-2 px-2"></th>
+                <th class="py-2 px-2">Date</th>
+                <th class="py-2 px-2">Note / Payee</th>
+                <th class="py-2 px-2">Type</th>
+                <th class="py-2 px-2 text-right">Amount</th>
+                <th class="py-2 px-2">Category</th>
+              </tr>
+            </thead>
+            <tbody id="previewTableBody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+          </table>
+        </div>
+      `;
+      box.classList.remove('hidden');
+
+      const tbody = document.getElementById('previewTableBody');
+      const confirmBtn = document.getElementById('confirmImportBtn');
+      const updateBtnCount = () => {
+        const count = items.filter(i => i.selected).length;
+        confirmBtn.textContent = `Add ${count} Selected`;
+        confirmBtn.disabled = count === 0;
+      };
+
+      items.forEach((item, idx) => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50 dark:hover:bg-slate-800/50';
+        const cats = item.type === 'credit' ? CREDIT_CATEGORIES : DEBIT_CATEGORIES;
+        const catOpts = cats.map(c => `<option value="${c}" ${c === item.category ? 'selected' : ''}>${c}</option>`).join('');
+        tr.innerHTML = `
+          <td class="py-1.5 px-2"><input type="checkbox" data-pv-idx="${idx}" class="pv-check rounded border-slate-300 text-indigo-600" ${item.selected ? 'checked' : ''} /></td>
+          <td class="py-1.5 px-2 whitespace-nowrap text-slate-500 dark:text-slate-400">${item.date}</td>
+          <td class="py-1.5 px-2 font-medium text-slate-800 dark:text-slate-100 max-w-[160px] truncate" title="${escapeHtml(item.description)}">${escapeHtml(item.description)}${item.dup ? '<div class="text-[10px] text-rose-500">Possible duplicate</div>' : ''}</td>
+          <td class="py-1.5 px-2 whitespace-nowrap ${item.type === 'credit' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${item.type === 'credit' ? 'Credit' : 'Debit'}</td>
+          <td class="py-1.5 px-2 text-right font-semibold whitespace-nowrap">${formatINR(item.amount)}</td>
+          <td class="py-1.5 px-2"><select data-pv-cat="${idx}" class="pv-cat px-1.5 py-1 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px]">${catOpts}</select></td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      tbody.addEventListener('change', (e) => {
+        if (e.target.classList.contains('pv-check')) {
+          const i = parseInt(e.target.dataset.pvIdx, 10);
+          items[i].selected = e.target.checked;
+          updateBtnCount();
+        } else if (e.target.classList.contains('pv-cat')) {
+          const i = parseInt(e.target.dataset.pvCat, 10);
+          const newCat = e.target.value;
+          const target = items[i];
+          const noteKey = (target.description || '').toLowerCase().trim();
+          items.forEach((other, oIdx) => {
+            if (oIdx === i || (noteKey && other.type === target.type && (other.description || '').toLowerCase().trim() === noteKey)) {
+              other.category = newCat;
+              const sel = tbody.querySelector(`select[data-pv-cat="${oIdx}"]`);
+              if (sel) sel.value = newCat;
+            }
+          });
+          saveCategoryRule(target.type, target.description, newCat);
+        }
+      });
+
+      document.getElementById('cancelImportBtn').addEventListener('click', () => {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        statusEl.classList.add('hidden');
+      });
+
+      confirmBtn.addEventListener('click', () => {
+        const chosen = items.filter(i => i.selected).map(({ dup, selected, ...tx }) => tx);
+        if (!chosen.length) return;
+        transactions = [...chosen, ...transactions];
+        saveTransactions();
+
+        let balanceNote = '';
+        if (detectedBalance !== null) {
+          const allCr = transactions.filter(t => t.type === 'credit').reduce((s, t) => s + t.amount, 0);
+          const allDr = transactions.filter(t => t.type === 'debit').reduce((s, t) => s + t.amount, 0);
+          startingBankBalance = Math.round((detectedBalance - allCr + allDr) * 100) / 100;
+          document.getElementById('startingBalanceInput').value = startingBankBalance;
+          saveBudgetSettings();
+          balanceNote = ` Bank balance synced to ${formatINR(detectedBalance)}.`;
+        }
+
+        renderAll();
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        statusEl.className = 'mt-4 p-3.5 rounded-xl text-xs border bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200';
+        statusEl.textContent = `Added ${chosen.length} transactions from ${sourceName}!${balanceNote}`;
+        showToast(`Added ${chosen.length} transactions!`, 'success');
+      });
+
+      updateBtnCount();
+    }
+
     async function handleStatementFile(file) {
       if (!file) return;
       const statusEl = document.getElementById('uploadStatus');
@@ -1980,28 +2139,9 @@
           return;
         }
 
-        const detectedBalance = typeof parsed.detectedBalance === 'number' && !isNaN(parsed.detectedBalance)
-          ? parsed.detectedBalance
-          : null;
-
-        transactions = [...parsed, ...transactions];
-        saveTransactions();
-
-        let balanceNote = '';
-        if (detectedBalance !== null) {
-          const allCr = transactions.filter(t => t.type === 'credit').reduce((s, t) => s + t.amount, 0);
-          const allDr = transactions.filter(t => t.type === 'debit').reduce((s, t) => s + t.amount, 0);
-          startingBankBalance = Math.round((detectedBalance - allCr + allDr) * 100) / 100;
-          document.getElementById('startingBalanceInput').value = startingBankBalance;
-          saveBudgetSettings();
-          balanceNote = ` Bank balance synced to ${formatINR(detectedBalance)} from statement.`;
-        }
-
-        renderAll();
-
-        statusEl.className = 'mt-4 p-3.5 rounded-xl text-xs border bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200';
-        statusEl.textContent = `Imported ${parsed.length} transactions from ${file.name} and auto-categorized them!${balanceNote} Review or edit any category in the History tab.`;
-        showToast(`Imported ${parsed.length} transactions${detectedBalance !== null ? ' & synced bank balance' : ''}`, 'success');
+        statusEl.className = 'mt-4 p-3.5 rounded-xl text-xs border bg-indigo-50 dark:bg-indigo-950/40 border-indigo-200 dark:border-indigo-800 text-indigo-800 dark:text-indigo-200';
+        statusEl.textContent = `Found ${parsed.length} transactions in ${file.name}. Review below and click Add Selected to import.`;
+        showImportPreview(parsed, file.name);
       } catch (err) {
         statusEl.className = 'mt-4 p-3.5 rounded-xl text-xs border bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200';
         statusEl.textContent = err.message || 'Failed to parse file.';
@@ -2277,6 +2417,25 @@
         }
       });
       document.getElementById('downloadSampleCsvBtn').addEventListener('click', downloadSampleCSV);
+      document.getElementById('importPastedCsvBtn').addEventListener('click', () => {
+        const text = document.getElementById('pasteCsvTextarea').value;
+        const statusEl = document.getElementById('uploadStatus');
+        if (!text.trim()) {
+          showToast('Paste your CSV text first.', 'error');
+          return;
+        }
+        const parsed = parseCSVText(text);
+        if (parsed.length === 0) {
+          statusEl.className = 'mt-4 p-3.5 rounded-xl text-xs border bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200';
+          statusEl.textContent = 'No valid transaction rows found in the pasted text. Include the header row (Date, Description, Debit, Credit, Balance).';
+          statusEl.classList.remove('hidden');
+          return;
+        }
+        statusEl.className = 'mt-4 p-3.5 rounded-xl text-xs border bg-indigo-50 dark:bg-indigo-950/40 border-indigo-200 dark:border-indigo-800 text-indigo-800 dark:text-indigo-200';
+        statusEl.textContent = `Found ${parsed.length} transactions in pasted CSV. Review below and click Add Selected to import.`;
+        statusEl.classList.remove('hidden');
+        showImportPreview(parsed, 'pasted CSV');
+      });
 
       // Chart Type Toggle
       const chartDebitBtn = document.getElementById('chartDebitBtn');
@@ -2325,10 +2484,18 @@
           const newCat = e.target.value;
           const tx = transactions.find(t => t.id === id);
           if (tx) {
-            tx.category = newCat;
+            const noteKey = (tx.description || '').toLowerCase().trim();
+            let updatedCount = 0;
+            transactions.forEach(item => {
+              if (item.id === id || (noteKey && item.type === tx.type && (item.description || '').toLowerCase().trim() === noteKey)) {
+                item.category = newCat;
+                updatedCount++;
+              }
+            });
+            saveCategoryRule(tx.type, tx.description, newCat);
             saveTransactions();
             renderAll();
-            showToast(`Category updated to "${newCat}"`, 'success');
+            showToast(updatedCount > 1 ? `Updated ${updatedCount} matching entries to "${newCat}" & remembered` : `Category updated to "${newCat}" & remembered`, 'success');
           }
         }
       });
