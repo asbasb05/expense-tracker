@@ -39,7 +39,17 @@
       transition: background-color 0.25s ease, color 0.25s ease;
     }
     .soft-card {
-      transition: background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.2s ease;
+      transition: background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.2s ease, transform 0.15s ease;
+    }
+    .soft-card:hover {
+      box-shadow: 0 8px 24px -10px rgba(15, 23, 42, 0.08);
+    }
+    @keyframes panelFadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .tab-panel:not(.hidden) {
+      animation: panelFadeIn 0.18s ease-out;
     }
     .drop-active {
       border-color: #6366f1 !important;
@@ -181,7 +191,7 @@
         </div>
         <div class="min-w-0">
           <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white truncate">CampusWallet</h1>
-          <p class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">Student Credit &amp; Debit Expense Tracker</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">Personal &amp; Student Expense Tracker</p>
         </div>
       </div>
 
@@ -254,7 +264,7 @@
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
-        <!-- Remaining in Bank Account -->
+        <!-- Bank Balance Right Now -->
         <div class="lg:col-span-4 flex items-center gap-4">
           <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-500 to-teal-500 text-white flex items-center justify-center shadow-sm shrink-0">
             <i data-lucide="landmark" class="w-6 h-6"></i>
@@ -323,7 +333,7 @@
         <p id="statDebitsCount" class="text-xs text-slate-500 dark:text-slate-400 mt-1">0 debit entries</p>
       </div>
 
-      <!-- Net Balance -->
+      <!-- Money Left (Total Remaining) -->
       <div class="soft-card bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm relative overflow-hidden">
         <div class="absolute top-0 right-0 w-24 h-24 bg-indigo-500/10 dark:bg-indigo-400/10 rounded-bl-full pointer-events-none"></div>
         <div class="flex items-center justify-between mb-3">
@@ -534,7 +544,7 @@
             Tip: CSV, Excel &amp; PDF Bank Statements
           </p>
           <p class="text-amber-800/90 dark:text-amber-300/90 leading-relaxed">
-            <strong>CSV &amp; Excel (.xlsx/.xls)</strong> give the highest accuracy because columns (Date, Description, Debit, Credit) are structured cleanly. <strong>PDF</strong> works for digital text statements too—and you can fix any guessed category right in the table below.
+            <strong>CSV &amp; Excel (.xlsx/.xls)</strong> give the highest accuracy because columns (Date, Description, Debit, Credit) are structured cleanly. <strong>PDF</strong> works for digital text statements too (including monthly <strong>FamPay / FamApp</strong> PDF statements)—and you can fix any guessed category once to remember that payee.
           </p>
         </div>
       </div>
@@ -770,11 +780,10 @@
         <span>•</span>
         <span>Smart Student Expense Tracker</span>
       </div>
-      <!-- Replace your.email@college.edu below with your own email address -->
       <div class="flex items-center gap-2">
         <i data-lucide="mail" class="w-3.5 h-3.5 text-indigo-500"></i>
         <span>For any queries, reach out at</span>
-        <a id="footerEmailLink" href="mailto:your.email@college.edu" class="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">your.email@college.edu</a>
+        <a id="footerEmailLink" href="mailto:ananyasb2580@gmail.com" class="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">ananyasb2580@gmail.com</a>
       </div>
     </div>
   </footer>
@@ -819,21 +828,21 @@
       'Other Income': '#94a3b8'
     };
 
-    // Keyword Rules for Smart Auto-Categorization
+    // Regex Keyword Rules (word-boundary safe so e.g. "Navi" never triggers "Vi")
     const KEYWORD_RULES = {
       debit: [
-        { cat: 'Food & Dining', keys: ['swiggy', 'zomato', 'canteen', 'mess', 'cafe', 'coffee', 'chai', 'tea', 'pizza', 'dominos', 'burger', 'kfc', 'mcdonald', 'bakery', 'restaurant', 'dining', 'lunch', 'dinner', 'breakfast', 'biryani', 'food', 'eat', 'starbucks', 'snacks'] },
-        { cat: 'Transport & Commute', keys: ['uber', 'ola', 'rapido', 'metro', 'bmtc', 'namma', 'auto', 'bus', 'train', 'irctc', 'petrol', 'fuel', 'diesel', 'cab', 'taxi', 'rickshaw', 'flight', 'redbus', 'parking', 'toll'] },
-        { cat: 'Academics & Books', keys: ['fee', 'tuition', 'college', 'exam', 'book', 'xerox', 'print', 'stationery', 'udemy', 'coursera', 'library', 'lab', 'notebook', 'pen', 'project', 'workshop', 'seminar', 'course'] },
-        { cat: 'Housing & Bills', keys: ['rent', 'hostel', 'pg', 'electricity', 'bescom', 'wifi', 'broadband', 'jio', 'airtel', 'vi ', 'recharge', 'water', 'laundry', 'gas', 'maintenance', 'mobile bill', 'bill'] },
-        { cat: 'Shopping & Personal', keys: ['amazon', 'flipkart', 'myntra', 'zepto', 'blinkit', 'instamart', 'bigbasket', 'dmart', 'grocery', 'pharmacy', 'medical', 'apollo', 'clothes', 'shoes', 'mall', 'decathlon', 'nykaa', 'salon', 'haircut'] },
-        { cat: 'Entertainment & Subs', keys: ['netflix', 'spotify', 'youtube', 'prime', 'hotstar', 'movie', 'bookmyshow', 'pvr', 'inox', 'game', 'steam', 'gym', 'bowling', 'concert', 'club', 'party', 'outing'] }
+        { cat: 'Food & Dining', re: /swiggy|zomato|canteen|\bmess\b|cafe|coffee|kaapi|\bchai\b|\btea\b|juice|pizza|domino|burger|taco|\bkfc\b|mcdonald|baker|bakes|iyen|iyengar|kanti|meghana|biryani|darshini|bhavan|sweets?|justvend|vending|restaurant|dining|lunch|dinner|breakfast|\bfood\b|starbucks|snacks?|dhaba|kitchen|tiffin|ice ?cream|sri hasa|chamunda/i },
+        { cat: 'Entertainment & Subs', re: /district|bookmyshow|\bpvr\b|\binox\b|movie|netflix|spotify|youtube|\bprime\b|hotstar|\bgame\b|steam|\bgym\b|bowling|concert|\bclub\b|party|outing/i },
+        { cat: 'Transport & Commute', re: /uber|\bola\b|rapido|metro|bmtc|ksrtc|namma|\bauto\b|\bbus\b|train|irctc|petrol|fuel|diesel|\bcab\b|taxi|rickshaw|flight|redbus|parking|\btoll\b|fastag/i },
+        { cat: 'Academics & Books', re: /\bfees?\b|tuition|college|\bexam\b|\bbook|xerox|\bprint|\bprin\b|stationer|udemy|coursera|nptel|library|\blab\b|notebook|\bpen\b|project|workshop|seminar|course/i },
+        { cat: 'Housing & Bills', re: /\brent\b|hostel|\bpg\b|electricity|bescom|wifi|broadband|\bjio\b|airtel|vodafone|\bvi\b|bsnl|recharge|\bwater\b|laundry|\bgas\b|maintenance|mobile bill|\bdth\b/i },
+        { cat: 'Shopping & Personal', re: /amazon|flipkart|myntra|ajio|meesho|nykaa|zepto|blinkit|instamart|bigbasket|dmart|kpn farm|total ma|\bmart\b|grocer|supermarket|kirana|pharmacy|medical|apollo|clothes|shoes|\bmall\b|decathlon|salon|haircut/i }
       ],
       credit: [
-        { cat: 'Allowance / Family', keys: ['dad', 'mom', 'father', 'mother', 'parent', 'allowance', 'pocket', 'family', 'home'] },
-        { cat: 'Scholarship / Stipend', keys: ['scholarship', 'stipend', 'intern', 'grant', 'fellowship', 'award', 'merit'] },
-        { cat: 'Part-Time / Freelance', keys: ['freelance', 'salary', 'tutor', 'client', 'project pay', 'gig', 'work', 'design', 'coding'] },
-        { cat: 'Refund / Cashback', keys: ['refund', 'cashback', 'reversal', 'splitwise', 'reimburse', 'return', 'reward'] }
+        { cat: 'Refund / Cashback', re: /\brefu|refund|\brewa|reward|cashback|google i|goog-paym|navi lim|reversal|splitwise|reimburse|\breturn\b/i },
+        { cat: 'Scholarship / Stipend', re: /scholarship|stipend|intern|grant|fellowship|award|merit/i },
+        { cat: 'Part-Time / Freelance', re: /freelance|salary|tutor|client|project pay|\bgig\b|design|coding/i },
+        { cat: 'Allowance / Family', re: /\bdad\b|\bmom\b|father|mother|parent|allowance|pocket|family|\bhome\b|csh dep|\bcdm\b/i }
       ]
     };
 
@@ -842,10 +851,14 @@
       if (keyNote && categoryRules[type + '|' + keyNote]) {
         return categoryRules[type + '|' + keyNote];
       }
-      const text = (description || '').replace(/\sAT\s+\d+.*$/i, '').toLowerCase();
+      // Remove bank branch suffix & UPI app tag before matching (keep "NAVI LIM" for credits)
+      const text = (description || '')
+        .replace(/\sAT\s+\d+.*$/i, '')
+        .replace(/\/navi(?!\s*lim)\b/gi, '')
+        .toLowerCase();
       const rules = KEYWORD_RULES[type] || [];
       for (const rule of rules) {
-        if (rule.keys.some(k => text.includes(k))) {
+        if (rule.re.test(text)) {
           return rule.cat;
         }
       }
@@ -1185,7 +1198,7 @@
         banner.className = 'p-4 rounded-xl border flex items-start gap-3 text-sm bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200';
         warnIcon.innerHTML = '<i data-lucide="alert-triangle" class="w-5 h-5 text-rose-600 dark:text-rose-400"></i>';
         warnTitle.textContent = 'Bank Account Balance Below Zero';
-        warnText.textContent = `Your remaining bank balance is -${formatINR(Math.abs(remaining))}. Check your starting balance or recent debits.`;
+        warnText.textContent = `Your bank balance right now is -${formatINR(Math.abs(remaining))}. Check your starting balance or recent debits.`;
         banner.classList.remove('hidden');
       } else {
         pctEl.className = 'font-bold text-emerald-600 dark:text-emerald-400';
@@ -2301,6 +2314,14 @@
         }
       });
       if (window.lucide) lucide.createIcons();
+
+      // Initialize EmailJS with the configured public key
+      try {
+        const initKey = document.getElementById('ejsPublicKey').value.trim();
+        if (window.emailjs && initKey && typeof emailjs.init === 'function') {
+          emailjs.init({ publicKey: initKey });
+        }
+      } catch (e) {}
 
       // Auto-open Welcome Guide for new users
       try {
