@@ -553,7 +553,7 @@
             Tip: CSV, Excel &amp; PDF Bank Statements
           </p>
           <p class="text-amber-800/90 dark:text-amber-300/90 leading-relaxed">
-            <strong>CSV &amp; Excel (.xlsx/.xls)</strong> give the highest accuracy because columns (Date, Description, Debit, Credit) are structured cleanly. <strong>PDF</strong> works for digital text statements too (including monthly <strong>FamPay / FamApp</strong> PDF statements)—and you can fix any guessed category once to remember that payee.
+            <strong>CSV &amp; Excel (.xlsx/.xls)</strong> give the highest accuracy because columns (Date, Description, Debit, Credit) are structured cleanly. <strong>PDF</strong> works for digital text statements too (including <strong>Google Pay</strong> and monthly <strong>FamPay / FamApp</strong> PDF statements)—and you can fix any guessed category once to remember that payee.
           </p>
         </div>
       </div>
@@ -841,12 +841,12 @@
     // Regex Keyword Rules (word-boundary safe so e.g. "Navi" never triggers "Vi")
     const KEYWORD_RULES = {
       debit: [
-        { cat: 'Food & Dining', re: /swiggy|zomato|canteen|\bmess\b|cafe|coffee|kaapi|\bchai\b|\btea\b|juice|pizza|domino|burger|taco|\bkfc\b|mcdonald|baker|bakes|iyen|iyengar|kanti|meghana|biryani|darshini|bhavan|sweets?|justvend|vending|restaurant|dining|lunch|dinner|breakfast|\bfood\b|starbucks|snacks?|dhaba|kitchen|tiffin|ice ?cream|sri hasa|chamunda|gyros?|mangos?|udupi|udipi|sagar|dosa|dose|idli|vada|momos?|shawarma|rolls?|chaat|pani ?puri|paratha|thali|milkshake|lassi|hotel|eatery|fast ?food/i },
-        { cat: 'Entertainment & Subs', re: /district|bookmyshow|\bpvr\b|\binox\b|movie|netflix|spotify|youtube|\bprime\b|hotstar|\bgame\b|steam|\bgym\b|bowling|concert|\bclub\b|party|outing/i },
-        { cat: 'Transport & Commute', re: /uber|\bola\b|rapido|metro|bmtc|ksrtc|namma|\bauto\b|\bbus\b|train|irctc|petrol|fuel|diesel|\bcab\b|taxi|rickshaw|flight|redbus|parking|\btoll\b|fastag/i },
-        { cat: 'Academics & Books', re: /\bfees?\b|tuition|college|\bexam\b|\bbook|xerox|\bprint|\bprin\b|stationer|udemy|coursera|nptel|library|\blab\b|notebook|\bpen\b|project|workshop|seminar|course/i },
+        { cat: 'Food & Dining', re: /swiggy|zomato|canteen|\bmess\b|cafe|coffee|kaapi|\bchai\b|\btea\b|juice|pizza|domino|burger|taco|\bkfc\b|mcdonald|baker|bakes|iyen|iyengar|kanti|meghana|biryani|darshini|bhavan|sweets?|justvend|vending|restaurant|dining|lunch|dinner|breakfast|\bfood\b|starbucks|snacks?|dhaba|kitchen|tiffin|ice ?cream|sri hasa|chamunda|gyros?|mangos?|udupi|udipi|sagar|dosa|dose|idli|vada|momos?|shawarma|rolls?|chaat|pani ?puri|paratha|thali|milkshake|lassi|hotel|eatery|fast ?food|hopcoms|bake ?n ?bite|steamy ?bites|gururaya(?:ra)?|kaapi ?kuth?ira/i },
+        { cat: 'Entertainment & Subs', re: /district|bookmyshow|\bpvr\b|\binox\b|movie|netflix|spotify|youtube|\bprime\b|hotstar|jiohotstar|google ?play|\bgame\b|steam|\bgym\b|bowling|concert|\bclub\b|party|outing/i },
+        { cat: 'Transport & Commute', re: /uber|\bola\b|rapido|metro|bmtc|bangalore metropolitan transport|ksrtc|namma|\bauto\b|\bbus\b|train|irctc|petrol|fuel|diesel|\bcab\b|taxi|rickshaw|flight|redbus|parking|\btoll\b|fastag/i },
+        { cat: 'Academics & Books', re: /\bfees?\b|tuition|college|\bexam(?:ination)?\b|authority|\bbook ?store\b|\bbook|xerox|\bprint|\bprin\b|stationer|stationar(?:y|ies)|udemy|coursera|nptel|library|\blab\b|notebook|\bpen\b|project|workshop|seminar|course/i },
         { cat: 'Housing & Bills', re: /\brent\b|hostel|\bpg\b|electricity|bescom|wifi|broadband|\bjio\b|airtel|vodafone|\bvi\b|bsnl|recharge|\bwater\b|laundry|\bgas\b|maintenance|mobile bill|\bdth\b/i },
-        { cat: 'Shopping & Personal', re: /amazon|flipkart|myntra|ajio|meesho|nykaa|zepto|blinkit|instamart|bigbasket|dmart|kpn farm|total ma|\bmart\b|grocer|supermarket|kirana|pharmacy|medical|apollo|clothes|shoes|\bmall\b|decathlon|salon|haircut/i }
+        { cat: 'Shopping & Personal', re: /amazon|flipkart|myntra|ajio|meesho|nykaa|zepto|blinkit|instamart|bigbasket|dmart|kpn farm|total ma|\bmart\b|grocer|supermarket|kirana|pharmacy|medicals?|apollo|iron ?shop|fancy|gift|clothes|shoes|\bmall\b|decathlon|salon|haircut/i }
       ],
       credit: [
         { cat: 'Refund / Cashback', re: /\brefu|refund|\brewa|reward|cashback|google i|goog-paym|navi lim|reversal|splitwise|reimburse|\breturn\b/i },
@@ -1861,10 +1861,10 @@
       }
       // DD-MMM-YYYY or DD MMM YYYY
       const months = { jan:'01', feb:'02', mar:'03', apr:'04', may:'05', jun:'06', jul:'07', aug:'08', sep:'09', oct:'10', nov:'11', dec:'12' };
-      const dMonY = s.match(/^(\d{1,2})[\s\-]([A-Za-z]{3})[\s\-](\d{2,4})$/);
+      const dMonY = s.match(/^(\d{1,2})[\s\-]*([A-Za-z]{3,9}),?[\s\-]*(\d{2,4})$/);
       if (dMonY) {
         let [, d, mon, y] = dMonY;
-        const mNum = months[mon.toLowerCase()];
+        const mNum = months[mon.slice(0, 3).toLowerCase()];
         if (mNum) {
           if (y.length === 2) y = '20' + y;
           return `${y}-${mNum}-${d.padStart(2, '0')}`;
@@ -2078,6 +2078,33 @@
       return imported;
     }
 
+    function parseGooglePayPDFLines(lines) {
+      const joined = lines.join('\n');
+      const gpayRegex = /(\d{1,2}\s*[A-Za-z]{3,9},?\s*\d{4})\s*(?:\d{1,2}:\d{2}\s*(?:AM|PM)\s*)?(Paid\s*to|Received\s*from)\s*(.+?)\s*(?:UPI\s*reference\s*number\s*:\s*\d+\s*(?:Paid\s*(?:by|to)\s*[^\n₹]+?\s*)?)?(?:₹|Rs\.?|INR)\s*([\d,]+(?:\.\d{1,2})?)/gi;
+      const imported = [];
+      let match;
+      let idx = 0;
+      while ((match = gpayRegex.exec(joined)) !== null) {
+        const rawDate = match[1];
+        const action = match[2].toLowerCase().replace(/\s+/g, '');
+        const desc = match[3].replace(/\s+/g, ' ').trim().slice(0, 80) || 'Google Pay Entry';
+        const amount = parseAmount(match[4]);
+        if (amount <= 0) continue;
+        const type = action.includes('paidto') ? 'debit' : 'credit';
+        const date = normalizeDate(rawDate);
+        imported.push({
+          id: 'gpay_' + Date.now() + '_' + (idx++),
+          date,
+          description: desc,
+          amount,
+          type,
+          category: guessCategory(desc, type, desc),
+          source: 'pdf'
+        });
+      }
+      return imported;
+    }
+
     async function parsePDFFile(file) {
       if (!window.pdfjsLib) {
         throw new Error('PDF reader library is still loading. Please try CSV or retry in a moment.');
@@ -2089,18 +2116,34 @@
       for (let p = 1; p <= pdf.numPages; p++) {
         const page = await pdf.getPage(p);
         const content = await page.getTextContent();
-        // Group text items by Y coordinate to reconstruct rows
+        // Group text items by Y coordinate and sort left-to-right by X to reconstruct rows
         const rowsMap = new Map();
         content.items.forEach(item => {
           const y = Math.round(item.transform[5] / 3) * 3;
+          const x = item.transform[4] || 0;
           if (!rowsMap.has(y)) rowsMap.set(y, []);
-          rowsMap.get(y).push(item.str);
+          rowsMap.get(y).push({ x, str: item.str });
         });
         const sortedYs = Array.from(rowsMap.keys()).sort((a, b) => b - a);
         sortedYs.forEach(y => {
-          const line = rowsMap.get(y).join(' ').replace(/\s+/g, ' ').trim();
+          const line = rowsMap.get(y)
+            .sort((a, b) => a.x - b.x)
+            .map(i => i.str)
+            .join(' ')
+            .replace(/\s+/g, ' ')
+            .trim();
           if (line) fullLines.push(line);
         });
+      }
+
+      // Dedicated Google Pay statement PDF parser (handles both spaced and spaceless extraction)
+      const joinedText = fullLines.join('\n');
+      if (/google\s*pay|transaction\s*statement\s*period/i.test(joinedText) && /(?:paid\s*to|received\s*from)/i.test(joinedText)) {
+        const gpayTxns = parseGooglePayPDFLines(fullLines);
+        if (gpayTxns.length > 0) {
+          gpayTxns.detectedBalance = null; // Google Pay PDFs show Sent/Received totals, not closing bank balance
+          return gpayTxns;
+        }
       }
 
       const imported = [];
